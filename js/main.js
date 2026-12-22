@@ -20,7 +20,7 @@ const memo = {
 export function startApp(root, storeOrPromise, { slow = 10000, now = () => new Date(), hot, works: own = ALONE, offline, side, share } = {}) {
   const nav = h('nav', { 'aria-label': '화면' }), bar = h('div', { class: 'bar' }), main = h('main', { tabIndex: -1 }), stops = [];
   let view = null, name = null, arg = null, alive = true;
-  root.replaceChildren(h('header', { class: 'head' }, h('span', { class: 'wm', role: 'img', 'aria-label': 'THRE3RIC' }, 'THR', h('b', {}, 'E3'), 'RIC'), h('span', { class: 'nm' }, 'PRESS'), nav, side && h('div', { class: 'side' }), bar), main);
+  root.replaceChildren(h('header', { class: 'head' }, h('span', { class: 'wm', role: 'img', 'aria-label': 'THRE3RIC' }, 'THR', h('b', {}, 'E3'), 'RIC'), h('span', { class: 'nm' }, 'DESIGN'), nav, side && h('div', { class: 'side' }), bar), main);
   nav.append(...MENU.filter(([id]) => VIEWS[id]).map(([id, label]) => h('button', { type: 'button', 'data-id': id, onclick: () => app.go(id) }, label)));
 
   const app = {
