@@ -2,16 +2,18 @@
 import { h, choices } from './dom.js';
 import { openDialog } from './dialog.js';
 import { pageThumbs } from './pages.js';
-import { byId } from '../templates/index.js';
+import { tplOf } from '../templates/index.js';
 import { prepare } from '../render/paint.js';
 import { renderJob } from '../render/png.js';
-import { brandReady } from '../render/brand.js';
+import { svgOf, canSvg } from '../render/svg.js';
+import { layersOf } from '../core/layers.js';
 import { sizesFor, jobsFor, fileName } from '../core/sizes.js';
+import { WHITE } from '../core/color.js';
 import { zipStore } from '../core/zip.js';
 import { checkExport } from '../core/guard.js';
 
 const WHY = { sample: '예시 문구', rule: '아직 정해지지 않은 규칙', art: '임시 그림' };
-const FAILS = {
+export const FAILS = {
   font_failed: '글꼴을 불러오지 못해 저장하지 않았습니다. 다시 시도해 주세요.',
   image_failed: '그림을 불러오지 못해 저장하지 않았습니다. 다시 시도해 주세요.',
   too_big: '이 기기에서는 이 크기로 저장할 수 없습니다. 원래 크기로 저장해 주세요.',
@@ -29,27 +31,38 @@ function noteLines(notes, many) {
     by.set(why, [...by.get(why) ?? [], label]);
   }
   const lines = [...pages].map(([page, by]) => (many ? `${page + 1}번째 장: ` : '') + [...by].map(([why, labels]) => `${labels.join(', ')}(${WHY[why]})`).join(', '));
-  if (notes.some(n => n.why === 'logo')) lines.push('로고 파일이 아직 없어서 로고를 글자로 대신합니다.');
   return lines;
 }
 
+/** 파일을 건넨다. SVG를 받지 않는 곳에서는 묶어서 준다 → { result, name } */
+export async function handOver(app, name, blob) {
+  const result = await app.store.saveFile(name, blob);
+  if (result !== 'unavailable' || !name.endsWith('.svg')) return { result, name };
+  const zip = name.replace(/svg$/, 'zip');
+  return { result: await app.store.saveFile(zip, new Blob([zipStore([{ name, bytes: new Uint8Array(await blob.arrayBuffer()) }], app.now())], { type: 'application/zip' })), name: zip };
+}
+/** 글꼴에 없어 SVG로 옮기지 못한 글자를 알리는 말 */
+export const cannotDraw = missing => `SVG로 옮길 수 없는 글자가 있습니다: ${missing.slice(0, 8).join(' ')}. 이 글자를 바꾸거나 PNG로 저장해 주세요.`;
+
 export function openExport(app, doc) {
   if (!app.store) { app.notice('아직 연결하는 중입니다. 잠시 뒤에 다시 눌러 주세요.'); return; }
-  const tpl = byId(doc.tpl), many = doc.pages.length > 1, sizes = sizesFor(tpl), picked = new Set(doc.pages.keys()), logoPages = new Set();
-  let size = sizes[0].id, single = matchMedia('(max-width:767px)').matches, next = 0, busy = false, open = true, asked = '';
+  const tpl = tplOf(doc), many = doc.pages.length > 1, sizes = sizesFor(tpl), picked = new Set(doc.pages.keys());
+  const vector = tpl.id === 'free' && doc.pages.every(p => !p.images.bg?.src && canSvg(layersOf(p)));
+  let look = 'full', size = sizes[0].id, single = matchMedia('(max-width:767px)').matches, next = 0, busy = false, open = true, asked = '';
 
   openDialog(app.root, { title: many ? '어떤 장을 저장할까요?' : '그림으로 저장', build(close) {
-    const jobs = () => jobsFor(doc, tpl, [...picked].sort((a, b) => a - b), size, app.now());
-    const check = () => checkExport({ doc, tpl, works: app.works, pages: [...picked].sort((a, b) => a - b), brand: brandReady(), logoPages: [...logoPages] });
+    const jobs = () => jobsFor(doc, tpl, [...picked].sort((a, b) => a - b), look === 'svg' ? 'orig' : size, app.now()).map(j => look === 'svg' ? { ...j, name: j.name.replace(/png$/, 'svg') } : j);
+    const check = () => checkExport({ doc, tpl, works: app.works, pages: [...picked].sort((a, b) => a - b) });
     const again = () => { next = 0; say.textContent = ''; sync(); };
 
-    const thumbs = pageThumbs(app, doc, { picked, onChange: () => again(), onDrawn: (i, r) => { if (r.hits.some(x => x.type === 'logo')) { logoPages.add(i); if (open) sync(); } } });
-    const pickSize = h('div', {}, h('h3', {}, '크기'), choices(sizes.map(s => ({ id: s.id, label: s.label, small: `${s.w}x${s.h}` })), size, id => { size = id; again(); }));
+    const thumbs = pageThumbs(app, doc, { picked, onChange: () => again() });
+    const pickLook = tpl.id === 'free' && h('div', {}, h('h3', {}, '모습'), choices([{ id: 'full', label: '보이는 그대로' }, { id: 'clear', label: '배경 빼고', small: '투명 PNG' }, ...(vector ? [{ id: 'svg', label: 'SVG', small: '크게 늘려도 선명' }] : [])], look, id => { look = id; pickSize.hidden = id === 'svg'; again(); }));
+    const pickSize = h('div', { class: 'pick-size' }, h('h3', {}, '크기'), choices(sizes.map(s => ({ id: s.id, label: s.label, small: `${s.w}x${s.h}` })), size, id => { size = id; again(); }));
     const pickWay = h('div', {}, h('h3', {}, '저장 방법'), choices([{ id: 'zip', label: '한 파일로', small: 'zip' }, { id: 'one', label: '한 장씩' }], single ? 'one' : 'zip', id => { single = id === 'one'; again(); }));
     const notes = h('div', { class: 'notes' }), what = h('b'), why = h('span'), consent = h('input', { type: 'checkbox', onchange: () => sync() });
     const warn = h('div', { class: 'warn' }, what, why, h('label', {}, consent, '공개해도 됩니다'));
     const say = h('p', { class: 'say', role: 'status' }), go = h('button', { type: 'button', class: 'btn go', onclick: save });
-    const form = h('fieldset', {}, thumbs, pickSize, pickWay, notes, warn);
+    const form = h('fieldset', {}, thumbs, pickLook, pickSize, pickWay, notes, warn);
 
     /** 지금 고른 것에 맞춰 창을 고치고, 저장해도 되는지 돌려준다 */
     function sync() {
@@ -81,17 +94,21 @@ export function openExport(app, doc) {
           if (i) say.textContent = `${i + 1} / ${list.length}장`;
           await new Promise(r => setTimeout(r)); // 진행 상황이 보이게 한 번 쉰다
           if (!open) return;
-          files.push({ name: job.name, blob: await renderJob(job, { doc, works, res }) });
+          if (look === 'svg') {
+            const p = doc.pages[job.pageIndex], bg = p.opts.bg ?? WHITE, { svg, missing } = await svgOf({ w: tpl.w, h: tpl.h, layers: layersOf(p), title: doc.name, bg: bg.toUpperCase() === WHITE ? null : bg }); // 흰 배경은 비워 둔다. 어디에나 얹을 수 있게
+            if (missing.length) throw Object.assign(new Error('글자 없음'), { code: 'missing', missing });
+            files.push({ name: job.name, blob: new Blob([svg], { type: 'image/svg+xml' }) });
+          } else files.push({ name: job.name, blob: await renderJob(job, { doc, works, res }, { clear: look === 'clear' }) });
         }
-        const zip = files.length > 1, name = zip ? fileName(doc.workSnap.name, tpl.name, app.now(), null, 'zip') : files[0].name;
+        const zip = files.length > 1, first = zip ? fileName(doc.workSnap.name, tpl.name, app.now(), null, 'zip') : files[0].name;
         const blob = zip ? new Blob([zipStore(await Promise.all(files.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.blob.arrayBuffer()) }))), app.now())], { type: 'application/zip' }) : files[0].blob;
         if (!open) return;
-        const result = await app.store.saveFile(name, blob);
+        const { result, name } = await handOver(app, first, blob);
         if (result === 'saved') {
           if (single && next + 1 < all.length) next++;
-          else { open = false; app.sent = doc; close(); app.notice('저장했습니다: ' + name); return; }
+          else { open = false; app.sent = doc; app.view?.keep?.(); close(); app.notice('저장했습니다: ' + name); return; }
         } else message = FAILS[result] ?? ''; // 거절하면 조용히 돌아온다
-      } catch (e) { message = FAILS[e.code] ?? FAILS.other; } finally { busy = false; }
+      } catch (e) { message = e.code === 'missing' ? cannotDraw(e.missing) : FAILS[e.code] ?? FAILS.other; } finally { busy = false; }
       say.textContent = message;
       sync();
     }

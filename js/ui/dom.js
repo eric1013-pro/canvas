@@ -22,3 +22,13 @@ export function choices(items, chosen, onPick) {
   mark(chosen);
   return box;
 }
+
+const NS = 'http://www.w3.org/2000/svg', make = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
+/** 칠한 도형들로 된 그림. parts: [[색, 모양], ...] */
+export function figure(w, t, parts) {
+  const el = make('svg', { viewBox: `0 0 ${w} ${t}`, 'aria-hidden': 'true' });
+  el.append(...parts.map(([fill, d]) => make('path', { fill, d })));
+  return el;
+}
+/** 24칸짜리 선 아이콘 */
+export const icon = d => { const el = make('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'i' }); el.append(make('path', { d })); return el; };

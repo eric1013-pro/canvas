@@ -1,46 +1,58 @@
-// 만들기: 작품과 종류를 고르면 양식 벽이 그 작품의 내용으로 채워진다.
+// 양식: 디자인을 찾아 고르는 화면. 낱말, 쓰는 곳, 색, 분위기, 모양으로 거른다.
 import { h, choices } from './dom.js';
-import { shot, thumb } from './thumb.js';
-import { TEMPLATES, GROUPS, forGroup } from '../templates/index.js';
-import { newDoc } from '../core/doc.js';
-import { getMark } from '../render/brand.js';
+import { designCard } from './design.js';
+import { formCard, notices, workNow, tabs } from './fill.js';
+import { wearBar } from './brand.js';
+import { find, MOODS } from '../gallery/find.js';
+import { USES } from '../gallery/index.js';
+import { COLORS, makeIndex, search } from '../core/search.js';
+import { BOARDS } from '../templates/free.js';
+import { TEMPLATES, GROUPS } from '../templates/index.js';
 
-export function makeView(app) {
-  const page = h('div', { class: 'page' }), filters = h('div', { class: 'flt' }), wall = h('div', { class: 'wall' });
+/** 자주 찾는 말 */
+export const POPULAR = ['크리스마스', '카페', '모집', '업데이트', '할인', '생일', '여행', '파란 포스터'];
+/** 작품으로 채우는 양식을 찾는 말 */
+const FORM_WORDS = { slant: '업데이트 새소식 기울기', extra: '신문 호외 속보 뉴스', chat: '메신저 대화 채팅', receipt: '영수증 가격 목록', silhouette: '실루엣 티저 예고 그림자', hills: '언덕 풍경 예고', figure: '피규어 장난감 상자', dday: '디데이 카운트다운 날짜', weather: '날씨 예보', phones: '휴대폰 화면 앱', beforeafter: '비교 전후', blueprint: '설계도 도면', metro: '지하철 노선도', film: '필름 사진 장면', store: '스토어 앱 소개', card: '트레이딩 카드 캐릭터', stamps: '우표 기념', comic: '만화 컷 웹툰' };
+let forms0;
+const formsFor = q => { if (!q.trim()) return []; forms0 ??= makeIndex(TEMPLATES.map(t => ({ id: t.id, name: t.name, useName: GROUPS.find(g => g[0] === t.group)[1], famName: '', mood: [], tags: (FORM_WORDS[t.id] ?? '').split(' ').filter(Boolean), words: [], colors: [] }))); const ids = new Set(search(forms0, { q }).map(r => r.item.id)); return TEMPLATES.filter(t => ids.has(t.id)); };
+
+export function makeView(app, arg) {
+  const o = app.find = { q: '', use: null, color: null, mood: null, size: null, ...(arg ?? app.find) };
+  const say = h('div', { class: 'says0' }), count = h('p', { class: 'count', role: 'status' }), wall = h('div', { class: 'wall' }), forms = h('section', { class: 'more-forms', hidden: true });
+  const box = h('input', { type: 'search', name: 'q', 'aria-label': '디자인 찾기', placeholder: '크리스마스, 카페, 파란 포스터', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', maxLength: 80, value: o.q });
+  const wear = wearBar(app, () => draw()); let timer; const later = () => { clearTimeout(timer); timer = setTimeout(draw, 140); };
+  box.addEventListener('input', () => { o.q = box.value; later(); });
+  const set = (key, v) => { o[key] = v; draw(); };
+  const drop = (label, key, list) => h('label', { class: 'pickone' }, h('span', {}, label), h('select', { name: 'f-' + key, onchange: e => set(key, e.target.value || null) }, h('option', { value: '' }, '모두'), list.map(([v, n]) => h('option', { value: v, selected: v === o[key] }, n))));
+  const hues = h('div', { class: 'hues' }, COLORS.map(([name, hex]) => h('button', { type: 'button', 'aria-label': name, title: name, vars: { '--k': hex }, onclick: () => set('color', o.color === name ? null : name) })));
+  const reset = h('button', { type: 'button', class: 'btn w', onclick: () => { Object.assign(o, { q: '', use: null, color: null, mood: null, size: null }); fill(); draw(); box.focus(); } }, '모두 지우기');
+  const uses = h('div');
+  function fill() {
+    box.value = o.q;
+    const seg = choices([{ id: '', label: '전체' }, ...USES.map(([id, label]) => ({ id, label }))], o.use ?? '', id => set('use', id || null)); seg.classList.add('row'); uses.replaceChildren(seg);
+    const a = filters.querySelector('[name="f-mood"]'), b = filters.querySelector('[name="f-size"]'); a.value = o.mood ?? ''; b.value = o.size ?? '';
+  }
+  const filters = h('div', { class: 'flt find' }, h('fieldset', { class: 'full' }, h('legend', {}, '쓰는 곳'), uses), h('fieldset', {}, h('legend', {}, '색'), hues), drop('분위기', 'mood', [...MOODS].sort((x, y) => x.localeCompare(y, 'ko')).map(m => [m, m])), drop('모양', 'size', BOARDS.map(b => [b.id, b.name])));
+  const el = h('div', { class: 'page' }, h('h1', {}, '어떤 디자인으로 만들까요?'), tabs(app, 'make'), say,
+    h('form', { class: 'seek', role: 'search', onsubmit: e => { e.preventDefault(); clearTimeout(timer); draw(); if (matchMedia('(pointer: coarse)').matches) box.blur(); } }, box, h('button', { type: 'submit', class: 'btn' }, '찾기')), filters, wear.el, h('div', { class: 'got' }, count, reset), wall, forms);
   let shown = '';
-
-  function drawWall() {
-    const work = app.works.find(w => w.id === app.last.work) ?? app.works[0], group = app.last.group ?? 'all';
-    const list = group === 'all' ? GROUPS.flatMap(([id]) => forGroup(id, work.id)) : forGroup(group, work.id);
-    wall.replaceChildren(...list.map(tpl => {
-      const canvas = shot(tpl), pages = tpl.kinds.length > 1 ? `, ${tpl.kinds.length}장` : tpl.slices > 1 ? `, ${tpl.slices}장` : '';
-      thumb(canvas, newDoc(tpl, work, app.works, app.now()), 0, app).catch(() => {});
-      return h('figure', { class: 'f', vars: { '--r': tpl.w / tpl.h } },
-        h('button', { type: 'button', class: 'open', 'aria-label': `${work.name} ${tpl.name} 양식으로 만들기`, onclick: () => app.go('edit', { doc: newDoc(tpl, work, app.works, app.now()) }) }, canvas),
-        h('figcaption', {}, tpl.name, h('span', {}, GROUPS.find(g => g[0] === tpl.group)[1] + pages)));
-    }));
-  }
   function draw() {
-    const { works, state } = app;
-    // 저장소에서 같은 값이 다시 와도 벽을 새로 그리지 않는다
-    const now = JSON.stringify([works, state, getMark()]);
-    if (now === shown) return;
-    shown = now;
-    page.replaceChildren(h('h1', {}, '어떤 양식으로 만들까요?'));
-    if (state === 'offline') page.append(h('div', { class: app.offline ? 'tell' : 'tell bad', role: 'status' }, h('p', {}, app.offline ?? '저장소에 연결하지 못했습니다. 만들고 그림으로 저장할 수는 있지만 보관함에는 남지 않습니다.')));
-    if (state === 'slow') page.append(h('div', { class: 'tell', role: 'status' }, h('p', {}, '연결이 늦어지고 있습니다. 연결되면 바로 이어집니다.')));
-    if (!works) { page.append(h('div', { class: 'blank' }, h('p', {}, '작품을 불러오는 중입니다.'))); return; }
-    if (!works.length) {
-      page.append(h('div', { class: 'blank' }, h('p', {}, '작품을 먼저 추가하세요.'), app.has('works') && h('button', { type: 'button', class: 'btn', onclick: () => app.go('works') }, '작품 추가하기')));
-      return;
-    }
-    if (!works.some(w => w.id === app.last.work)) app.remember({ work: works[0].id });
-    filters.replaceChildren(
-      h('fieldset', {}, h('legend', {}, '작품'), choices(works.map(w => ({ id: w.id, label: w.name, color: w.dark, small: w.private && '비공개' })), app.last.work, id => { app.remember({ work: id }); drawWall(); })),
-      h('fieldset', {}, h('legend', {}, '종류'), choices([{ id: 'all', label: '전체' }, ...GROUPS.filter(([id]) => TEMPLATES.some(t => t.group === id)).map(([id, label]) => ({ id, label }))], app.last.group ?? 'all', id => { app.remember({ group: id }); drawWall(); })));
-    page.append(filters, wall);
-    drawWall();
+    const list = find(o), used = !!(o.q.trim() || o.use || o.color || o.mood || o.size), more = o.use || o.color || o.mood || o.size ? [] : formsFor(o.q);
+    for (const b of hues.children) b.setAttribute('aria-pressed', String(b.title === o.color));
+    reset.hidden = !used;
+    count.textContent = list.length ? `${list.length}가지` + (more.length ? `, 작품으로 채우는 양식 ${more.length}가지` : '') : more.length ? `작품으로 채우는 양식 ${more.length}가지` : '맞는 디자인이 없습니다.';
+    const now = JSON.stringify([!more.length, app.wear, list.map(r => [r.design.id, r.pal])]); // 같은 결과면 벽을 새로 그리지 않는다
+    if (now !== shown) { shown = now; wall.replaceChildren(...(list.length ? list.map(r => designCard(app, r.design, r.pal)) : more.length ? [] : [h('div', { class: 'blank' }, h('p', {}, '다른 말로 찾아보세요.'), h('div', { class: 'seg' }, POPULAR.map(w => h('button', { type: 'button', onclick: () => { Object.assign(o, { q: w, use: null, color: null, mood: null, size: null }); fill(); draw(); } }, w))))])); }
+    const work = app.works?.length ? workNow(app) : null; forms.hidden = !more.length;
+    forms.replaceChildren(...(forms.hidden ? [] : [h('h2', {}, '작품으로 채우는 양식'), ...(work ? [h('div', { class: 'wall' }, more.map(t => formCard(app, t, work)))] : notices(app).filter(e => e.matches('.blank')))])); // 작품이 아직 없으면 그 까닭을 적는다
   }
-  draw();
-  return { el: page, update: draw };
+  let told = '';
+  function update() {
+    const { works, state } = app, now = JSON.stringify([state, works?.map(w => w.id), app.brands]);
+    if (now === told) return; wear.draw(); if (told && app.last.wear) draw();
+    told = now; say.replaceChildren(...notices(app).filter(e => e.matches('.tell')));
+    if (o.q) draw();
+  }
+  fill(); draw(); update();
+  return { el, update, leave() { clearTimeout(timer); } };
 }

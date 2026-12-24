@@ -2,7 +2,7 @@
 import { h } from '../ui/dom.js';
 import { openDialog } from '../ui/dialog.js';
 import { pageThumbs } from '../ui/pages.js';
-import { byId } from '../templates/index.js';
+import { tplOf } from '../templates/index.js';
 import { checkExport } from '../core/guard.js';
 import { openLogin, field, OFFLINE } from './account.js';
 import { postShots, shotCount, LIMIT } from './shots.js';
@@ -40,7 +40,7 @@ export async function openSend(app, doc, session) {
   } catch { app.notice(OFFLINE); } finally { opening = false; }
 }
 function form(app, doc, dko, channels, session) {
-  const tpl = byId(doc.tpl), many = doc.pages.length > 1, picked = new Set(doc.pages.keys());
+  const tpl = tplOf(doc), many = doc.pages.length > 1, picked = new Set(doc.pages.keys());
   let busy = false, open = true, unsure = null, tried = false, shots = null, stop = null, unwatch = () => {}; // stop: 올리는 동안 그만둘 수 있게 하는 것
   openDialog(app.root, { title: 'DKO에 올리기', cls: 'tall', hold: () => busy, build(close) {
     const pages = () => [...picked].sort((a, b) => a - b), body = h('textarea', { rows: 4, maxLength: 3000 }), title = h('input', { type: 'text', value: postTitle(doc), maxLength: 80, oninput: () => sync() });
@@ -73,7 +73,7 @@ function form(app, doc, dko, channels, session) {
     });
     const again = () => work(async () => { say.textContent = '확인하는 중입니다'; const r = await dko.settle(unsure); unsure = null; return r; });
     function done({ url }) {
-      app.sent = doc; all.replaceWith(h('p', { class: 'big' }, 'DKO에 올렸습니다')); say.textContent = ''; go.replaceWith(toDko(url, 'btn')); no.disabled = false; no.textContent = '닫기';
+      app.sent = doc; app.view?.keep?.(); all.replaceWith(h('p', { class: 'big' }, 'DKO에 올렸습니다')); say.textContent = ''; go.replaceWith(toDko(url, 'btn')); no.disabled = false; no.textContent = '닫기';
     }
     unwatch = session.watch(me => { // 그림에는 닉네임이 들어 있으므로 다시 만든다
       shots = null; name(); const next = draw(); thumbs.replaceWith(next); thumbs = next;

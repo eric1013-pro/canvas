@@ -4,16 +4,20 @@ import { shot, thumb } from './thumb.js';
 import { pickImage } from './picker.js';
 import { swatches } from '../core/color.js';
 import { GROUPS } from '../templates/index.js';
+import { packOf } from '../core/packs.js';
 import * as D from '../core/doc.js';
 
-export const KINDS = { cover: '표지', feature: '특징', screen: '화면', word: '한마디', end: '마무리' };
-const FIELD = { v: '내용', k: '이름', name: '이름', price: '금액', workId: '작품' };
-const rowsOf = v => Math.min(5, Math.max(1, v.split('\n').length));
+export const KINDS = { cover: '표지', feature: '특징', screen: '화면', word: '한마디', end: '마무리', free: '빈 판' };
+const FIELD = { v: '내용', k: '이름', name: '이름', price: '금액', workId: '작품', who: '말한 사람', icon: '그림', a: '시작', b: '끝', stations: '역' };
+const WHO = [['you', '상대 (오른쪽)'], ['me', '나 (왼쪽)']], ICONS = [['star', '별'], ['heart', '하트'], ['pawn', '말']];
+const CONTROL = { who: 'who', icon: 'icon', stations: 'lines' }, FRESH = { range: 50, who: 'you', icon: 'star', lines: ['역 1', '역 2'] };
+const rowsOf = v => Math.min(7, Math.max(1, v.split('\n').length));
 
 /** ed: { app, tpl, doc, page, work, sel, commit(doc, 묶음), pages: {select, move, copy, remove}, hits } */
 export function panel(ed) {
   const { app, tpl } = ed, el = h('div', { class: 'pn' }), refill = [];
   let shape = '', burst = 0, redraw = 0, layouts = null;
+  const many = tpl.kinds[0] !== 'main'; // 장을 더할 수 있는 양식
   const page = () => ed.doc.pages[ed.page], tag = name => `${name}@${ed.page}#${burst}`, next = () => { burst++; };
 
   /** 글 입력칸. 밖에서 값이 바뀌면 채우지만, 여기에 쓰고 있을 때는 건드리지 않는다. */
@@ -21,6 +25,21 @@ export function panel(ed) {
     const box = h('textarea', { 'data-field': key, 'aria-label': label, rows: 1, spellcheck: false, onfocus: () => { next(); ed.sel.text = key; slider(); ed.redraw(); }, oninput: () => { box.rows = rowsOf(box.value); ed.commit(D.setText(ed.doc, ed.page, key, box.value), tag('text:' + key)); } });
     refill.push(force => { const v = read() ?? ''; if (box.value !== v && (force || document.activeElement !== box)) box.value = v; box.rows = rowsOf(box.value); });
     return box;
+  }
+
+  /** 고르는 칸. 고를 것이 글에 따라 바뀔 수 있어서(역 이름) 그때그때 다시 채운다. */
+  function pick(key, label, options, read, write) {
+    const box = h('select', { 'data-field': key, 'aria-label': label, onchange: () => { next(); write(options()[box.selectedIndex][0]); } });
+    refill.push(() => { const all = options(), now = JSON.stringify(read() ?? null), text = JSON.stringify(all); if (box.dataset.all !== text) { box.dataset.all = text; box.replaceChildren(...all.map(([v, name], i) => h('option', { value: String(i) }, name))); } box.selectedIndex = Math.max(0, all.findIndex(([v]) => JSON.stringify(v ?? null) === now)); });
+    return box;
+  }
+  const icons = () => [...ICONS, ...(packOf(ed.work.id)?.drops ? [['own', '이 작품의 것']] : [])];
+  function option(slot) {
+    const key = 'opt.' + slot.key, read = () => page().opts[slot.key], write = v => ed.commit(D.setOpt(ed.doc, ed.page, slot.key, v), tag(key)), fresh = () => tpl.slots(page()).find(s => s.key === slot.key)?.options ?? [];
+    let box;
+    if (slot.control === 'date') { box = h('input', { type: 'date', 'data-field': key, 'aria-label': slot.label, oninput: () => write(box.value), onfocus: next }); refill.push(() => { const v = read() ?? ''; if (box.value !== v) box.value = v; }); }
+    else box = pick(key, slot.label, slot.control === 'icon' ? icons : fresh, read, write);
+    return h('section', {}, h('h3', {}, slot.label), box, slot.hint && h('p', { class: 'hint' }, slot.hint), slot.control === 'date' && h('button', { type: 'button', class: 'btn w', onclick: () => { next(); write(''); } }, '날짜 지우기'));
   }
 
   // --- 글자
@@ -45,7 +64,15 @@ export function panel(ed) {
     const act = (label, sign, off, fn) => h('button', { type: 'button', class: 'sm', 'aria-label': label, disabled: off, onclick: () => { next(); fn(); } }, sign);
     const cell = (n, f) => {
       const key = `${slot.key}.${n}.${f}`, label = `${name(n)} ${FIELD[f] ?? f}`;
-      if (f !== 'workId') return field(key, label, () => page().lists[slot.key][n]?.[f]);
+      const control = slot.controls?.[f] ?? CONTROL[f], read = () => page().lists[slot.key][n]?.[f], write = v => ed.commit(D.listSet(ed.doc, ed.page, slot.key, n, { [f]: v }), tag(key));
+      if (control === 'who' || control === 'icon') return pick(key, label, control === 'who' ? () => WHO : icons, read, write);
+      if (control === 'range') {
+        const show = h('b'), bar = h('input', { type: 'range', min: 0, max: 100, 'data-field': key, 'aria-label': label, oninput: () => write(Number(bar.value)), onchange: next });
+        refill.push(() => { bar.value = Number(read()) || 0; show.textContent = bar.value; });
+        return h('label', { class: 'size' }, h('span', {}, (slot.names?.[f] ?? FIELD[f] ?? f) + ' ', show), bar);
+      }
+      if (control === 'lines') return h('div', { class: 'fd' }, field(key, label, () => (read() ?? []).join('\n')), h('span', { class: 'hint' }, '한 줄에 역 하나, 2개에서 7개까지'));
+      if (f !== 'workId') return field(key, label, read);
       const s = h('select', { 'data-field': key, 'aria-label': label, onchange: () => {
         const w = app.works.find(w => w.id === s.value), { row, src } = tpl.rowWork(w);
         next();
@@ -55,7 +82,7 @@ export function panel(ed) {
       return s;
     };
     const add = () => {
-      const { row, src } = tpl.addRow?.(page(), ed.work, app.works ?? []) ?? { row: Object.fromEntries(slot.fields.map(f => [f, ''])) }, n = rows.length;
+      const { row, src } = tpl.addRow?.(page(), ed.work, app.works ?? []) ?? { row: Object.fromEntries(slot.fields.map(f => [f, structuredClone(FRESH[slot.controls?.[f] ?? CONTROL[f]] ?? '')])) }, n = rows.length;
       ed.commit(D.listAdd(ed.doc, ed.page, slot, row, src), tag('row'));
       el.querySelector(`[data-field^="${slot.key}.${n}."]`)?.focus();
     };
@@ -102,15 +129,15 @@ export function panel(ed) {
     refill.length = 0;
     layouts = null;
     if (!pictures.some(s => s.key === ed.sel.image)) ed.sel.image = pictures.length === 1 ? pictures[0].key : null;
-    const group = GROUPS.find(g => g[0] === tpl.group)[1];
-    el.replaceChildren(...[h('div', {}, h('h2', {}, tpl.name), h('p', { class: 'hint' }, `${ed.work.name}, ${group}${tpl.kinds.length > 1 ? ', ' + KINDS[p.kind] : ''}`)),
-      of('text').length > 0 && texts(of('text')), ...of('list').map(list), pictures.length > 0 && images(pictures), tpl.colorMode !== 'none' && colors(), kinds > 1 && layout(kinds), tpl.kinds.length > 1 && pageTools()].filter(Boolean));
+    const group = GROUPS.find(g => g[0] === tpl.group)?.[1], about = group ? `${ed.work.name}, ${group}${many ? ', ' + KINDS[p.kind] : ''}` : `${tpl.w}×${tpl.h}. 글자, 그림, 도형을 넣고 마음대로 옮겨 보세요.`;
+    el.replaceChildren(...[h('div', {}, h('h2', {}, tpl.name), h('p', { class: 'hint' }, about)),
+      of('text').length > 0 && texts(of('text')), ...of('opt').map(option), ...of('list').map(list), pictures.length > 0 && images(pictures), tpl.colorMode !== 'none' && colors(), kinds > 1 && layout(kinds), many && pageTools()].filter(Boolean));
   }
   return {
     el,
     /** force: 되돌리기처럼, 쓰고 있는 칸의 값도 바꿔야 할 때 */
     sync(force = false) {
-      const p = page(), now = JSON.stringify([ed.page, ed.doc.pages.length, p.kind, Object.entries(p.lists).map(([k, r]) => [k, r.map(x => x.img ?? 0)]), Object.keys(p.images), (app.works ?? []).map(w => [w.id, w.name, w.private])]);
+      const p = page(), now = JSON.stringify([ed.page, ed.doc.pages.length, p.kind, Object.entries(p.lists).map(([k, r]) => [k, r.map(x => x.img ?? 0)]), tpl.slots(p).map(s => s.key), (app.works ?? []).map(w => [w.id, w.name, w.private])]);
       if (now !== shape) {
         const key = document.activeElement?.dataset?.field, at = document.activeElement?.selectionStart, inside = el.contains(document.activeElement);
         shape = now;
@@ -125,7 +152,7 @@ export function panel(ed) {
       if (force) burst++;
     },
     drawLayouts: () => layouts?.(),
-    focus(key) { const f = el.querySelector(`[data-field="${key}"]`); f?.focus(); f?.setSelectionRange?.(f.value.length, f.value.length); },
+    focus(key) { const f = el.querySelector(`[data-field="${key}"]`) ?? el.querySelector(`[data-field="${key.split('.').slice(0, 3).join('.')}"]`); f?.focus(); f?.setSelectionRange?.(f.value.length, f.value.length); },
     stop() { clearTimeout(redraw); },
   };
 }

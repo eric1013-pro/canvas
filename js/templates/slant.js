@@ -14,7 +14,7 @@ const TITLE = { font: 'pre', weight: 900, track: -.05, lh: 1.02, maxLines: 3 }, 
 /** 오려 낸 그림은 그대로, 네모난 사진은 판과 같은 기울기의 틀에, 이름 글자는 띠를 따라 기울여 name 자리에 [가운데 x, 가운데 y, 폭] */
 function hero(p, v, { x, y, w, h = w, name }, key = 'hero') {
   const s = p.source(v.page.images[key]?.src);
-  if (s.name === 'letter') { const n = name[2] * (v.work.name.includes(' ') ? .48 : 1); p.group({ x: name[0], y: name[1], skewY: -13.99 }, () => p.image(key, { x: -n / 2, y: -n / 2, w: n, h: n })); return; }
+  if (s.name === 'letter') { const n = name[2] * (v.work.name.includes(' ') ? .45 : 1); p.group({ x: name[0], y: name[1], skewY: -13.99 }, () => p.image(key, { x: -n / 2, y: -n / 2, w: n, h: n })); return; }
   if (s.cut) { p.image(key, { x, y, w, h }); return; }
   const fw = w * .86, fh = h * .8, X = x + (w - fw) / 2, Y = y + (h - fh) / 2, rise = fw * SLOPE, e = 14, frame = (o = 0) => [[X - o, Y + rise - o], [X + fw + o, Y - o], [X + fw + o, Y + fh - rise + o], [X - o, Y + fh + o]];
   p.poly(frame(e), WHITE); p.group({ clip: frame() }, () => p.image(key, { x: X, y: Y, w: fw, h: fh, cover: true }));

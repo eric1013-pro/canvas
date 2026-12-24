@@ -18,7 +18,8 @@ export async function drawSrc(canvas, src, work, store) {
   s.draw(ctx, { color: '#0B0A16' });
 }
 
-const FAILS = { full: '저장소가 가득 찼습니다. 쓰지 않는 그림을 지워 주세요.', upload_failed: '그림을 올리지 못했습니다. 다시 시도해 주세요.', save_failed: '그림을 올리지 못했습니다. 다시 시도해 주세요.' };
+/** 그림을 올리지 못한 까닭 */
+export const FAILS = { full: '저장소가 가득 찼습니다. 보관함에서 쓰지 않는 작업을 완전히 지워 주세요.', upload_failed: '그림을 올리지 못했습니다. 다시 시도해 주세요.', save_failed: '그림을 올리지 못했습니다. 다시 시도해 주세요.' };
 /** 고른 그림의 src, 고르지 않으면 null */
 export function pickImage(app, work) {
   const own = [work.images?.hero, ...(work.images?.cast ?? []), ...(work.images?.screens ?? [])].filter(Boolean), p = placeholders({ ...work, images: {} }), temp = [...new Set([p.hero, ...p.cast, ...p.screens])];

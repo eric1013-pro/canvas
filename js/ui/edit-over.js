@@ -12,7 +12,7 @@ function inward([a, b, c, d], dx, dy) { const det = a * d - b * c; return [(d * 
  */
 export function overlay(ed) {
   const el = h('div', { class: 'over', 'data-over': '' }), nodes = new Map();
-  let hits = new Map(), k = 1, pointer = 'mouse', typing = null, burst = 0, armed = null; // armed: 눌러서 고른, 끌 수 있는 그림
+  let hits = new Map(), texts = new Map(), k = 1, pointer = 'mouse', typing = null, burst = 0, armed = null; // armed: 눌러서 고른, 끌 수 있는 그림
 
   const button = hit => {
     const b = h('button', { type: 'button', class: 'hit', 'data-key': hit.key });
@@ -34,7 +34,7 @@ export function overlay(ed) {
   // --- 그 자리에서 고치기
   const visible = hit => hit.size * Math.hypot(hit.m[2], hit.m[3]) * k;
   function dress() { // 그린 글과 같은 자리, 글꼴, 크기로. 값은 건드리지 않는다(한글 조합이 끊기지 않게)
-    const hit = hits.get(typing.key), s = typing.box.style;
+    const hit = hits.get(typing.key) ?? texts.get(typing.key), s = typing.box.style;
     if (!hit) return;
     // 글꼴의 높이는 줄 간격보다 클 수 있다. 위아래에 여유가 없으면 브라우저가 커서를 보이려고 글을 밀어 올린다.
     const pad = hit.size * .25, x = hit.box[0], y = hit.box[1] - pad, w = hit.box[2], [a, b, c, d, e, f] = hit.m;
@@ -56,7 +56,7 @@ export function overlay(ed) {
     typing = { key, box };
     box.addEventListener('input', () => ed.setText(key, box.value, tag));
     box.addEventListener('blur', () => { if (typing?.box === box) { typing = null; box.remove(); ed.redraw(); } });
-    box.addEventListener('keydown', e => { if (!e.isComposing && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); nodes.get(key)?.focus(); } });
+    box.addEventListener('keydown', e => { if (!e.isComposing && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); const b = el.querySelector(`.hit[data-key="${key}"]`); b ? b.focus() : box.blur(); } });
     el.append(box);
     dress();
     box.focus({ preventScroll: true });
@@ -117,13 +117,16 @@ export function overlay(ed) {
     get composing() { return typing; },
     sync(list, scale) {
       k = scale;
-      hits = new Map(list.filter(x => x.type !== 'logo').map(x => [x.key, x]));
+      hits = new Map(list.filter(x => x.type !== 'logo' && x.type !== 'layer').map(x => [x.key, x]));
+      texts = new Map(list.filter(x => x.text).map(x => [x.key, x.text])); // 글 조각. 단추와 끌기는 edit-move가 맡는다
       for (const [key, b] of nodes) if (!hits.has(key)) { b.remove(); nodes.delete(key); }
       for (const hit of hits.values()) place(nodes.get(hit.key) ?? button(hit), hit);
       if (typing) dress();
     },
     /** 되돌리기처럼 밖에서 값이 바뀌었을 때 */
     refill() { if (typing && typing.box.value !== ed.value(typing.key)) { typing.box.value = ed.value(typing.key); dress(); } burst++; },
+    /** 글 조각을 그 자리에서 고친다 */
+    type(key) { const hit = texts.get(key); if (!hit || visible(hit) < 12) return false; type(hit); return true; }, // 너무 작게 보이면 조정 칸에서 고친다
     stop() { typing?.box.blur(); },
   };
 }

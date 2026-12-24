@@ -32,7 +32,7 @@ const STEP = .98;
 
 /** 상자에 들어갈 때까지 줄인다. min(보통 60%)에서 멈추고, 그래도 넘치면 overflow. */
 export function fit({ text, w, h, size, scale = 1, lh, maxLines = Infinity, min = .6, measureAt }) {
-  const start = size * scale, floor = start * min, words = text.split(/[ \n]/);
+  const start = size * scale > 0 ? size * scale : 1, floor = start * min, words = text.split(/[ \n]/);
   for (let px = start; ; px = Math.max(px * STEP, floor)) {
     const measure = measureAt(px), lines = wrap(text, w, measure);
     const fits = lines.length <= maxLines && lines.length * px * lh <= h + .5;

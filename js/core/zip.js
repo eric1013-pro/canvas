@@ -15,3 +15,30 @@ export function zipStore(files, when = new Date()) {
   const all = [...parts, ...central], out = new Uint8Array(all.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of all) { out.set(b, o); o += b.length; }
   return out;
 }
+
+const wrong = () => Object.assign(new Error('zip이 아니거나 상했습니다'), { code: 'bad_file' });
+/** 압축을 푼다. 적힌 크기보다 커지면 멈춘다 */
+async function inflate(body, size) {
+  const read = new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = new Uint8Array(size); let at = 0;
+  for (;;) { const { done, value } = await read.read(); if (done) return at === size ? out : null; if (at + value.length > size) { read.cancel().catch(() => {}); return null; } out.set(value, at); at += value.length; }
+}
+/** zip을 Map(이름 → 내용)으로 */
+export async function zipRead(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), out = new Map(), text = new TextDecoder();
+  try {
+    let end = bytes.length - 22;
+    const far = Math.max(0, end - 65535); // 끝 표시 뒤에는 설명이 65535바이트까지만 올 수 있다
+    while (v.getUint32(end, true) !== 0x06054b50) if (--end < far) throw wrong();
+    let at = v.getUint32(end + 16, true);
+    for (let n = v.getUint16(end + 10, true); n > 0; n--) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw wrong();
+      const crc = v.getUint32(at + 16, true), way = v.getUint16(at + 10, true), packed = v.getUint32(at + 20, true), size = v.getUint32(at + 24, true), name = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true);
+      if (v.getUint32(head, true) !== 0x04034b50) throw wrong();
+      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), raw = bytes.subarray(from, from + packed), body = way === 0 ? raw : way === 8 && size < 1e9 ? await inflate(raw, size) : null;
+      if (body?.length !== size || crc32(body) !== crc) throw wrong();
+      out.set(text.decode(bytes.subarray(at + 46, at + 46 + name)), body);
+      at += 46 + name + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+  } catch { throw wrong(); }
+  return out;
+}

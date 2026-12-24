@@ -3,14 +3,36 @@
 <head>
 <meta charset="utf-8">
 <title>CANVAS</title>
-<meta name="description" content="DKO 크루 홍보 그림 만들기">
+<meta name="description" content="카드 뉴스, 포스터, 썸네일, 로고를 가입 없이 바로 만드는 디자인 사이트. 디자인 235가지에서 고르거나 한 줄로 적으면 채워집니다.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://eric1013-pro.github.io/canvas/">
+<meta property="og:title" content="CANVAS">
+<meta property="og:description" content="카드 뉴스, 포스터, 썸네일, 로고를 가입 없이 바로 만드는 디자인 사이트">
+<meta property="og:image" content="https://eric1013-pro.github.io/canvas/brand/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0B0A16">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><p class="boot" style="padding:32px 16px;font-weight:600">불러오는 중입니다.</p></div>
+<script>
+// 파일을 다 받지 못했거나 브라우저가 너무 오래됐을 때 빈 화면으로 두지 않는다. 앱이 뜨면 이 글은 사라진다. 오래된 브라우저도 읽을 수 있게 적는다
+function failed() {
+  var box = document.querySelector('.boot'); if (!box || box.nextSibling) return;
+  box.textContent = 'CANVAS를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요. 계속 이러면 브라우저를 새 버전으로 바꾸거나 크롬, 사파리에서 열어 주세요.';
+  var b = document.createElement('button'); b.className = 'btn'; b.style.marginLeft = '16px'; b.textContent = '다시 열기'; b.onclick = function () { location.reload(); }; box.parentNode.appendChild(b);
+}
+window.addEventListener('error', failed, true);
+</script>
+<script nomodule>failed();</script>
+<noscript>CANVAS를 쓰려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
 <script type="module" src="js/crew/start.js"></script>
 </body>
 </html>

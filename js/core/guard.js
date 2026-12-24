@@ -1,10 +1,10 @@
 import { isPlaceholder } from '../templates/placeholders.js';
 
 /**
- * 저장하기 전에 알릴 것. pages는 저장할 장 번호, brand는 로고 파일이 있는지, logoPages는 로고가 들어가는 장.
+ * 저장하기 전에 알릴 것. pages는 저장할 장 번호.
  * works가 null이면 작품 목록을 아직 못 읽은 것이다(unknown).
  */
-export function checkExport({ doc, tpl, works, pages, brand, logoPages = [] }) {
+export function checkExport({ doc, tpl, works, pages }) {
   const privates = new Set(), notes = [], find = id => works?.find(w => w.id === id);
   const mine = find(doc.workId) ?? { name: doc.workSnap?.name ?? doc.name, private: doc.workSnap?.private ?? true };
   if (mine.private) privates.add(mine.name);
@@ -18,7 +18,10 @@ export function checkExport({ doc, tpl, works, pages, brand, logoPages = [] }) {
       if (type === 'image' && isPlaceholder(p.images[key]?.src)) note(label, 'art');
       if (type === 'list') for (const why of new Set((p.lists[key] ?? []).map(r => r.flag).filter(Boolean))) note(label, why);
     }
-    if (!brand && logoPages.includes(page)) note('로고', 'logo');
+  }
+  for (const page of pages) for (const l of [...Object.values(doc.pages[page].images), ...(doc.pages[page].layers ?? [])]) {
+    if (l.type === 'text' && l.flag && l.v) notes.push({ page, label: '글자', why: l.flag });
+    if (l.from) { const w = find(l.from) ?? { name: l.fromName ?? '비공개 작품', private: true }; if (w.private) privates.add(w.name); }
   }
   return { privates: [...privates], notes, unknown: works === null };
 }

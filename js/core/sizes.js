@@ -1,10 +1,12 @@
 const RATIOS = [['1:1', 1, '정사각'], ['4:5', 4 / 5, '세로'], ['9:16', 9 / 16, '스토리']];
 
+/** 아이폰이 한 번에 그릴 수 있는 넓이 */
+const MOST = 4096 * 4096;
 /** 고를 수 있는 저장 크기 */
 export function sizesFor(tpl) {
   if (tpl.slices > 1) return [{ id: 'play', label: '구글 플레이용', w: 1080, h: 1920 }, { id: 'appstore', label: '앱스토어용', w: 1320, h: 2868 }];
-  return [{ id: 'orig', label: '원래 크기', w: tpl.w, h: tpl.h }, { id: 'x2', label: '두 배로 크게', w: tpl.w * 2, h: tpl.h * 2 },
-    ...RATIOS.filter(([, r]) => Math.abs(tpl.w / tpl.h - r) > .001).map(([id, r, name]) => ({ id, label: `${name} ${id}에 맞추기`, w: Math.round(Math.max(tpl.w, tpl.h * r)), h: Math.round(Math.max(tpl.h, tpl.w / r)) }))];
+  return [{ id: 'orig', label: '원래 크기', w: tpl.w, h: tpl.h }, ...[{ id: 'x2', label: '두 배로 크게', w: tpl.w * 2, h: tpl.h * 2 },
+    ...RATIOS.filter(([, r]) => Math.abs(tpl.w / tpl.h - r) > .001).map(([id, r, name]) => ({ id, label: `${name} ${id}에 맞추기`, w: Math.round(Math.max(tpl.w, tpl.h * r)), h: Math.round(Math.max(tpl.h, tpl.w / r)) }))].filter(s => s.w * s.h <= MOST)];
 }
 const two = n => String(n).padStart(2, '0'), clean = s => s.replace(/[\s\\/:*?"<>|\u0000-\u001f]/g, '');
 export function fileName(workName, tplName, today, n, ext = 'png') {

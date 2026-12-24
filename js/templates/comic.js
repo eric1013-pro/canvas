@@ -15,7 +15,7 @@ function crowd(p, v) { // 첫 컷의 무리: 조연이 있으면 조연, 없으�
   for (let i = 0; i < 9; i++) p.rect(-10, 20 + i * 14, 130 + i * 37 % 170, 3.4, { r: 1.7, fill: WHITE });
   for (const [x, y, r, c] of [[182, 84, 26, v.work.dark], [262, 64, 34, v.work.bright], [350, 48, 24, v.work.dark]]) p.circle(x, y, r, { fill: c, stroke: INK, lw: 4 });
 }
-const BALLOONS = [['M26 402h164v64h-44l24 20-56-20H26Z', 32, 406, 152, 56], ['M236 20h142v50h-90l-24 16 6-16h-34Z', 241, 23, 132, 44], ['M206 296 374 284v44l-120 12-28 18 6-16-26 2Z', 212, 295, 156, 36]];
+const BALLOONS = [['M26 402h164v64h-44l24 20-56-20H26Z', 40, 406, 136, 56], ['M236 20h142v50h-90l-24 16 6-16h-34Z', 241, 23, 132, 44], ['M206 296 374 284v44l-120 12-28 18 6-16-26 2Z', 212, 295, 156, 36]];
 export const T = (shout, line) => ({ main: { texts: { shout }, lists: { balloons: [line] } } });
 export default {
   id: 'comic', name: '만화 컷', group: 'promo', w: 1080, h: 1350, slices: 1, best: ['quack'], colorMode: 'mock', inkTouch: false, colors: ['#FFE100', '#FF5A36'],
@@ -30,7 +30,7 @@ export default {
     p.group({ scale: 2.7 }, () => {
       p.group({ clip: TOP }, () => { p.rect(0, 0, 400, 160, { fill: '#8FD8FF' }); p.halftone({ x: 0, y: 66, w: 400, h: 90 }, 7, '#0B0A1640', .3); crowd(p, v); });
       p.group({ clip: MID }, () => focus(p, 200, 250, 118, 98, INK));
-      p.group({ clip: END }, () => { p.rect(0, 340, 400, 160, { fill: '#FF6B4A' }); p.halftone({ x: 0, y: 340, w: 400, h: 160 }, 7, '#0B0A1629', .3); p.image('hero', { x: 206, y: 356, w: 182, h: 168, bg: '#FF6B4A', frame: 'sticker' }); });
+      p.group({ clip: END }, () => { p.rect(0, 340, 400, 160, { fill: '#FF6B4A' }); p.halftone({ x: 0, y: 340, w: 400, h: 160 }, 7, '#0B0A1629', .3); p.image('hero', { x: 206, y: 356, w: 182, h: 168, letter: { x: 212, y: 378, w: 168, h: 102 }, bg: '#FF6B4A', frame: 'sticker' }); });
       for (const d of [TOP, MID, END]) p.path(d, { stroke: INK, lw: 6 });
       v.page.lists.balloons.forEach((_, i) => { const [d, x, y, w, h] = BALLOONS[i]; p.path(d, { fill: WHITE, stroke: INK, lw: 5 }); p.text(`balloons.${i}.v`, { x, y, w, h, size: 27, font: 'jua', align: 'center', valign: 'middle', lh: 1.08, min: .36, rot: i === 2 ? -4 : 0, over: true }); });
     });

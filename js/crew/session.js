@@ -10,7 +10,7 @@ export function createSession({ has, open }) {
     /** 회원이 바뀔 때마다 fn(회원 또는 null) */
     watch(fn) { ears.add(fn); return () => ears.delete(fn); },
     /** 이 브라우저에 남아 있는 DKO 로그인을 이어 받는다 */
-    async resume() { if (await has()) await s.get().catch(() => {}); },
+    async resume() { try { if (await has()) await s.get(); } catch { /* 로그인하지 않은 것으로 둔다 */ } },
   };
   return s;
 }

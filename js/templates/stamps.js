@@ -1,6 +1,6 @@
 // 기념 우표
 import { placeholders } from './placeholders.js';
-import { packOf } from '../core/packs.js';
+import { packOf, makerOf } from '../core/packs.js';
 import { onColor, INK } from '../core/color.js';
 const PAPER = { quack: '#FFD91A', dko: '#1A1818' };
 /** 우표 수마다 [x, y, 폭, 기울기] */
@@ -34,14 +34,16 @@ function stamp(p, v, row, i, [x, y, w, rot]) {
   });
 }
 const row = (w, i) => ({ workId: w.id, name: placeholders(w).hero === 'art:letter' && w.kind ? w.kind : w.name, price: '330', img: 'stamp' + (i + 1) });
+/** 저절로 함께 넣어도 되는 작품: 공개된 것, 그리고 만든 곳이 같은 것 */
+const mate = work => w => !w.private && makerOf(w) === makerOf(work);
 const none = { main: { texts: {} } };
 export default {
   id: 'stamps', name: '기념 우표', group: 'promo', w: 1080, h: 1080, slices: 1, best: [], colorMode: 'mock', inkTouch: false, colors: ['#0E2A5C', '#C8102E'],
   fonts: ['bhs'], kinds: ['main'], layoutsFor: () => 1, startLayout: () => 0,
   copy: { quack: none, dko: none }, generic: () => none.main, images: () => ({}),
-  /** 고른 작품과 나머지 공개 작품으로 시작한다. */
+  /** 고른 작품과, 같은 곳에서 만든 나머지 공개 작품으로 시작한다. */
   start(page, work, works, now) {
-    const list = [work, ...works.filter(w => w.id !== work.id && !w.private)].slice(0, 4);
+    const list = [work, ...works.filter(w => w.id !== work.id && mate(work)(w))].slice(0, 4);
     page.lists.stamps = list.map(row); list.forEach((w, i) => { page.images['stamp' + (i + 1)] = { src: placeholders(w).hero, x: 0, y: 0, s: 1 }; });
     page.texts = { year: { v: String(now.getFullYear()), s: 1, flag: null }, date: { v: `${now.getMonth() + 1}.${now.getDate()}`, s: 1, flag: null } };
   },
@@ -49,7 +51,7 @@ export default {
   rowWork: w => ({ row: { workId: w.id, name: row(w, 0).name }, src: placeholders(w).hero }),
   /** 아직 없는 공개 작품을 먼저 더한다 */
   addRow(page, work, works) {
-    const rows = page.lists.stamps, w = works.find(w => !w.private && !rows.some(r => r.workId === w.id)) ?? work, i = [0, 1, 2, 3].find(i => !rows.some(r => r.img === 'stamp' + (i + 1)));
+    const rows = page.lists.stamps, w = works.find(w => mate(work)(w) && !rows.some(r => r.workId === w.id)) ?? work, i = [0, 1, 2, 3].find(i => !rows.some(r => r.img === 'stamp' + (i + 1)));
     return { row: row(w, i), src: placeholders(w).hero };
   },
   slots: page => [{ key: 'year', type: 'text', label: '도장 연도' }, { key: 'date', type: 'text', label: '도장 날짜' }, { key: 'stamps', type: 'list', label: '우표', min: 1, max: 4, fields: ['workId', 'name', 'price'] },

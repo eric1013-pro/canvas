@@ -4,11 +4,15 @@ import { FAMILY } from './fonts.js';
 import { rgb, mix, onColor, WHITE, INK } from '../core/color.js';
 import { graphemes } from '../core/text.js';
 import { random } from '../core/shape.js';
+import { SCENES, drawScene } from './scenes.js';
 
 const ell = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0Z`;
 const box = (x, y, w, h, r = 0) => { r = Math.min(r, w / 2, h / 2); return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`; };
 const paths = new Map();
-export const path2d = d => { if (!paths.has(d)) { if (paths.size > 4000) paths.clear(); paths.set(d, new Path2D(d)); } return paths.get(d); };
+const texts = new WeakMap();
+export const path2d = d => { if (!paths.has(d)) { if (paths.size > 4000) paths.clear(); const p = new Path2D(d); paths.set(d, p); texts.set(p, d); } return paths.get(d); };
+/** path2d로 만든 모양의 글. SVG로 옮길 때 쓴다 */
+export const pathText = p => texts.get(p) ?? '';
 
 /** CSS hue-rotate와 같은 색 돌리기 */
 export function hue(hex, deg) {
@@ -71,10 +75,15 @@ function hills(ctx, { work }) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, 400, 600); fill(ctx, ell(200, 236, 118), sun);
   fill(ctx, 'M-10 330c60-60 120-66 176-28 60-70 150-74 244 6v300H-10Z', mix(sky, sun, .3)); fill(ctx, 'M-10 392c90-54 170-30 220-6 60-40 130-36 200 0v220H-10Z', mix(sky, INK, .1)); fill(ctx, 'M-10 452c100-40 300-44 420 6v150H-10Z', mix(sky, INK, .55));
 }
+/** 이름 글자의 줄과 크기, 400 칸 안에서 글자가 실제로 차지하는 네모 */
+export function letterFit(ctx, name) {
+  const lines = name.split(' ').filter(Boolean); ctx.save(); ctx.font = `400 100px ${FAMILY.gas}`; const m = lines.map(l => ctx.measureText(l)), wide = Math.max(...m.map(l => l.width), 1); ctx.restore();
+  const size = Math.min(38000 / wide, 340 / lines.length); const k = size / 100, base = i => 200 + (i - (lines.length - 1) / 2) * size * 1.02 + size * .36, y = Math.min(...m.map((l, i) => base(i) - l.actualBoundingBoxAscent * k)), b = Math.max(...m.map((l, i) => base(i) + l.actualBoundingBoxDescent * k));
+  return { lines, size, x: 200 - wide * k / 2, y, w: wide * k, h: b - y };
+}
 /** 상자에 맞춘 작품 이름 글자 */
 function letter(ctx, { work, color = INK }) {
-  const words = work.name.split(' '), lines = words.length > 1 ? words : [work.name]; ctx.font = `400 100px ${FAMILY.gas}`;
-  const size = Math.min(100 * 380 / Math.max(...lines.map(l => ctx.measureText(l).width)), 340 / lines.length);
+  const { lines, size } = letterFit(ctx, work.name);
   lines.forEach((l, i) => say(ctx, l, 200, 200 + (i - (lines.length - 1) / 2) * size * 1.02 + size * .36, size, 'gas', color));
 }
 function blankScreen(ctx, { work }) {
@@ -98,6 +107,7 @@ export const ART = {
   letter: { owner: null, w: 400, h: 400, fonts: ['gas'], draw: letter },
 };
 
+for (const [name, s] of Object.entries(SCENES)) if (!s.clear) ART['scene:' + name] = { owner: null, w: 900, h: 900, opaque: true, draw: ctx => drawScene(ctx, name, 900, 900) }; // 사진 자리에 넣어 두는 그림
 /** 작품 묶음이 자기 그림을 더한다 */
 export function addArt(list) { for (const name in list) { if (ART[name]) throw new Error('이미 있는 그림: ' + name); ART[name] = list[name]; } }
 /** 작품 묶음이 그림을 그릴 때 쓰는 도구 */

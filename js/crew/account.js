@@ -11,7 +11,8 @@ export const field = (label, input) => h('label', { class: 'fd' }, h('span', { c
 
 /** 로그인하면 회원, 그만두면 null */
 export function openLogin(app, session) {
-  return openDialog(app.root, { title: 'DKO 로그인', cls: 'ask', build(close) {
+  let open = true;
+  const box = openDialog(app.root, { title: 'DKO 로그인', cls: 'ask', build(close) {
     const nick = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: false }), pw = h('input', { type: 'password', autocomplete: 'current-password' });
     const say = h('p', { class: 'say', role: 'status' }), go = h('button', { type: 'submit', class: 'btn' }, '로그인'), form = h('form', { class: 'form', onsubmit: submit });
     let busy = false;
@@ -19,11 +20,13 @@ export function openLogin(app, session) {
       e.preventDefault();
       if (busy) return;
       busy = go.disabled = true; say.textContent = '로그인하는 중입니다';
-      try { const me = await (await session.get()).login(nick.value, pw.value); close(me); } catch (e) { say.textContent = e.code === 'banned' ? e.message : WHY[e.code] ?? OFFLINE; } finally { busy = go.disabled = false; }
+      try { const dko = await session.get(); if (!open) return; const me = await dko.login(nick.value, pw.value); if (open) close(me); else await dko.logout(); } catch (e) { say.textContent = e.code === 'banned' ? e.message : WHY[e.code] ?? OFFLINE; } finally { busy = go.disabled = false; }
     }
-    form.append(field('DKO 닉네임', nick), field('비밀번호', pw), say, h('p', { class: 'hint' }, '가입은 DKO에서 할 수 있습니다.'), h('div', { class: 'end' }, h('button', { type: 'button', class: 'btn w', onclick: () => close(null) }, '취소'), go));
+    form.append(h('p', { class: 'hint' }, 'DKO 크루만 로그인합니다. 로그인하지 않아도 만들고 저장할 수 있습니다.'), field('DKO 닉네임', nick), field('비밀번호', pw), say, h('p', { class: 'hint' }, '가입은 DKO에서 할 수 있습니다.'), h('div', { class: 'end' }, h('button', { type: 'button', class: 'btn w', onclick: () => close(null) }, '취소'), go));
     return form;
-  } }).result;
+  } });
+  box.result.then(() => { open = false; }); // 기다리는 동안 그만두면 로그인하지 않은 것으로
+  return box.result;
 }
 async function openAccount(app, session) {
   const what = await openDialog(app.root, { title: session.me.nick || '크루', cls: 'ask', build: close => h('div', { class: 'stack' },
@@ -34,7 +37,7 @@ async function openAccount(app, session) {
   if (what === 'out') (await session.get()).logout().catch(() => app.notice(OFFLINE));
 }
 export function accountButton(app, session) {
-  const b = h('button', { type: 'button', class: 'btn d', onclick: () => session.me ? openAccount(app, session) : openLogin(app, session) }), show = me => { b.textContent = me ? me.nick || '크루' : 'DKO 로그인'; };
+  const b = h('button', { type: 'button', class: 'btn w', onclick: () => session.me ? openAccount(app, session) : openLogin(app, session) }), show = me => { b.textContent = me ? me.nick || '크루' : 'DKO 로그인'; };
   session.watch(show); show(session.me);
   return b;
 }
