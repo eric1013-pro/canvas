@@ -8,6 +8,7 @@ import { USES } from '../gallery/index.js';
 import { COLORS, makeIndex, search } from '../core/search.js';
 import { BOARDS } from '../templates/free.js';
 import { TEMPLATES, GROUPS } from '../templates/index.js';
+import { makeWall } from './wall.js';
 
 /** 자주 찾는 말 */
 export const POPULAR = ['크리스마스', '카페', '모집', '업데이트', '할인', '생일', '여행', '파란 포스터'];
@@ -18,7 +19,7 @@ const formsFor = q => { if (!q.trim()) return []; forms0 ??= makeIndex(TEMPLATES
 
 export function makeView(app, arg) {
   const o = app.find = { q: '', use: null, color: null, mood: null, size: null, ...(arg ?? app.find) };
-  const say = h('div', { class: 'says0' }), count = h('p', { class: 'count', role: 'status' }), wall = h('div', { class: 'wall' }), forms = h('section', { class: 'more-forms', hidden: true });
+  const say = h('div', { class: 'says0' }), count = h('p', { class: 'count', role: 'status' }), wall = makeWall(), formWall = makeWall(), forms = h('section', { class: 'more-forms', hidden: true });
   const box = h('input', { type: 'search', name: 'q', 'aria-label': '디자인 찾기', placeholder: '크리스마스, 카페, 파란 포스터', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', maxLength: 80, value: o.q });
   const wear = wearBar(app, () => draw()); let timer; const later = () => { clearTimeout(timer); timer = setTimeout(draw, 140); };
   box.addEventListener('input', () => { o.q = box.value; later(); });
@@ -34,7 +35,9 @@ export function makeView(app, arg) {
   }
   const filters = h('div', { class: 'flt find' }, h('fieldset', { class: 'full' }, h('legend', {}, '쓰는 곳'), uses), h('fieldset', {}, h('legend', {}, '색'), hues), drop('분위기', 'mood', [...MOODS].sort((x, y) => x.localeCompare(y, 'ko')).map(m => [m, m])), drop('모양', 'size', BOARDS.map(b => [b.id, b.name])));
   const el = h('div', { class: 'page' }, h('h1', {}, '어떤 디자인으로 만들까요?'), tabs(app, 'make'), say,
-    h('form', { class: 'seek', role: 'search', onsubmit: e => { e.preventDefault(); clearTimeout(timer); draw(); if (matchMedia('(pointer: coarse)').matches) box.blur(); } }, box, h('button', { type: 'submit', class: 'btn' }, '찾기')), filters, wear.el, h('div', { class: 'got' }, count, reset), wall, forms);
+    h('form', { class: 'seek', role: 'search', onsubmit: e => { e.preventDefault(); clearTimeout(timer); draw(); if (matchMedia('(pointer: coarse)').matches) box.blur(); } }, box, h('button', { type: 'submit', class: 'btn' }, '찾기')), h('div', { class: 'seg row finds', role: 'group', 'aria-label': '자주 찾는 말' }, POPULAR.map(w => h('button', { type: 'button', onclick: () => only(w) }, w))), filters, wear.el, h('div', { class: 'got' }, count, reset), wall, forms);
+  /** 이 말로만 찾는다 */
+  function only(w) { clearTimeout(timer); Object.assign(o, { q: w, use: null, color: null, mood: null, size: null }); fill(); draw(); }
   let shown = '';
   function draw() {
     const list = find(o), used = !!(o.q.trim() || o.use || o.color || o.mood || o.size), more = o.use || o.color || o.mood || o.size ? [] : formsFor(o.q);
@@ -42,9 +45,10 @@ export function makeView(app, arg) {
     reset.hidden = !used;
     count.textContent = list.length ? `${list.length}가지` + (more.length ? `, 작품으로 채우는 양식 ${more.length}가지` : '') : more.length ? `작품으로 채우는 양식 ${more.length}가지` : '맞는 디자인이 없습니다.';
     const now = JSON.stringify([!more.length, app.wear, list.map(r => [r.design.id, r.pal])]); // 같은 결과면 벽을 새로 그리지 않는다
-    if (now !== shown) { shown = now; wall.replaceChildren(...(list.length ? list.map(r => designCard(app, r.design, r.pal)) : more.length ? [] : [h('div', { class: 'blank' }, h('p', {}, '다른 말로 찾아보세요.'), h('div', { class: 'seg' }, POPULAR.map(w => h('button', { type: 'button', onclick: () => { Object.assign(o, { q: w, use: null, color: null, mood: null, size: null }); fill(); draw(); } }, w))))])); }
+    if (now !== shown) { shown = now; wall.replaceChildren(...(list.length ? list.map(r => designCard(app, r.design, r.pal)) : more.length ? [] : [h('div', { class: 'blank' }, h('p', {}, '다른 말로 찾아보세요.'), h('div', { class: 'seg' }, POPULAR.map(w => h('button', { type: 'button', onclick: () => only(w) }, w))))])); }
     const work = app.works?.length ? workNow(app) : null; forms.hidden = !more.length;
-    forms.replaceChildren(...(forms.hidden ? [] : [h('h2', {}, '작품으로 채우는 양식'), ...(work ? [h('div', { class: 'wall' }, more.map(t => formCard(app, t, work)))] : notices(app).filter(e => e.matches('.blank')))])); // 작품이 아직 없으면 그 까닭을 적는다
+    forms.replaceChildren(...(forms.hidden ? [] : [h('h2', {}, '작품으로 채우는 양식'), ...(work ? [formWall] : notices(app).filter(e => e.matches('.blank')))])); // 작품이 아직 없으면 그 까닭을 적는다
+    formWall.replaceChildren(...(work ? more.map(t => formCard(app, t, work)) : []));
   }
   let told = '';
   function update() {

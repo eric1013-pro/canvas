@@ -1,4 +1,5 @@
 // 내 브랜드: 이름, 색, 글꼴, 로고, 사진을 묶어 두는 화면. 적는 대로 저장되고, 옆에서 디자인에 입힌 모습이 바뀐다.
+import { makeWall } from './wall.js';
 import { h, choices } from './dom.js';
 import { openDialog } from './dialog.js';
 import { designCard } from './design.js';
@@ -48,7 +49,7 @@ export function wearBar(app, changed) {
 
 const LOST = '저장하지 못했습니다. 지금은 쓸 수 있지만 이 창을 닫으면 사라집니다.';
 export function brandView(app) {
-  let gone = false, timer = 0, busy = 0, bad = false; const page = h('div', { class: 'page auto logo brand' }), say = h('p', { class: 'say', role: 'status' }), wall = h('div', { class: 'wall' });
+  let gone = false, timer = 0, busy = 0, bad = false; const page = h('div', { class: 'page auto logo brand' }), say = h('p', { class: 'say', role: 'status' }), wall = makeWall();
   /** 지금 고치는 브랜드. 이름을 적기 전에는 저장하지 않는다 */
   let b = app.brand ?? app.brands.find(x => x.id === app.last.brand) ?? app.brands[0] ?? newBrand(app.now()); app.brand = b;
   /** 브랜드마다 한 번이라도 쓴 그림들. 저장하고 나면 뺀 것을 놓아 준다 */
@@ -122,6 +123,6 @@ export function brandView(app) {
     if (timer || busy || app.lost(b.id) || typing) { drawKinds(); return; } if (!mine && untouched(b) && app.brands.length && !chose) { open(app.brands.find(x => x.id === app.last.brand) ?? app.brands[0]); return; }
     if (mine && JSON.stringify(mine) !== JSON.stringify(b)) open(mine); else drawKinds();
   }
-  draw(); told = JSON.stringify(app.brands); app.store?.sweep().catch(() => {});
+  draw(); told = JSON.stringify(app.brands);
   return { el: page, update, get unsaved() { return !!timer || busy > 0 || app.lost(b.id) || !named(b) && !untouched(b); }, snapshot() { if (timer) keep(); return {}; }, leave() { if (timer) keep(); gone = true; if (!named(b)) return; app.brand = null; } };
 }

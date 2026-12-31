@@ -1,5 +1,6 @@
 // 디자인 하나: 벽에 놓는 카드와, 색과 크기를 고르는 미리 보기 창
 import { h, choices } from './dom.js';
+import { cell } from './icons.js';
 import { openDialog } from './dialog.js';
 import { carry, shot, thumb } from './thumb.js';
 import { sizesOf, useName, alike } from '../gallery/find.js';
@@ -57,14 +58,14 @@ export function openDesign(app, d, pal = d.start, info = null) {
   let job, turn = 0, busy = false;
   const stage = h('div', { class: 'stage', role: 'group', 'aria-label': '미리 보기' }), side = h('div', { class: 'opts' }), noRoom = h('p', { class: 'note', hidden: true }, '빈 자리가 없어 로고는 넣지 않았습니다. 만든 다음 그림에서 넣을 수 있습니다.'), like = h('div', { class: 'its like' });
   const dl = openDialog(app.root, { title: d.name, cls: 'look tall', build: close => {
-    const make = h('button', { type: 'button', class: 'btn xl', autofocus: true, onclick: async () => {
+    const make = h('button', { type: 'button', class: 'btn xl go', autofocus: true, onclick: async () => {
       if (busy) return;
       busy = true; make.disabled = true;
       try {
         let doc, mine; do { mine = job; doc = await mine; } while (mine !== job); // 기다리는 동안 색이나 크기를 바꿨으면 바꾼 것으로
         if (dl.box.isConnected) { close(); app.go('edit', { doc, dirty: !!info }); } // 적은 글이 들었으면 더 고치지 않아도 남긴다
       } catch { if (dl.box.isConnected) { app.notice('글꼴을 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'); draw(); } } finally { busy = false; make.disabled = false; }
-    } }, '이 디자인으로 만들기');
+    } }, '이 디자인으로 만들기', cell('go'));
     return [h('div', { class: 'lk' }, stage, h('div', { class: 'who' }, side, h('div', { class: 'end' }, h('button', { type: 'button', class: 'btn w', onclick: () => close() }, '닫기'), make))), info ? null : h('section', {}, h('h3', {}, '비슷한 디자인'), like)].filter(Boolean);
   } });
   /** 고른 색과 크기로 다시 그린다. 그리는 동안에는 전 그림이 남아 있다 */

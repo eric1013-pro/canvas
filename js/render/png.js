@@ -45,18 +45,25 @@ async function toPng(canvas) {
   if (new Uint8Array(await blob.slice(25, 26).arrayBuffer())[0] === 2) return blob;
   return encodePng(canvas);
 }
-/** 저장할 그림 하나를 새 캔버스에 그린다. 다 쓰면 부른 쪽이 비운다. */
-export function drawJob(job, { doc, works, res }) {
-  const tpl = tplOf(doc), canvas = document.createElement('canvas'), { w, h } = job; canvas.width = w; canvas.height = h;
+/** 저장할 그림을 job 크기의 판에 그린다. t: 움직이는 양식의 몇 초인지 */
+export function drawPart(ctx, job, { doc, works, res, t }) {
+  const tpl = tplOf(doc), { w, h } = job, e = tpl.edge(doc.color, doc.pages[job.pageIndex]);
+  ctx.save();
   try {
-    const ctx = canvas.getContext('2d', { alpha: false }); if (!ctx) throw tooBig();
-    const e = tpl.edge(doc.color, doc.pages[job.pageIndex]);
     if (job.slice === null) {
       if (job.dy > 0) { ctx.fillStyle = e.top; ctx.fillRect(0, 0, w, h / 2); ctx.fillStyle = e.bottom; ctx.fillRect(0, h / 2, w, h / 2); }
       if (job.dx > 0) { ctx.fillStyle = e.left; ctx.fillRect(0, 0, w / 2, h); ctx.fillStyle = e.right; ctx.fillRect(w / 2, 0, w / 2, h); }
-      ctx.beginPath(); ctx.rect(job.dx * job.scale, job.dy * job.scale, tpl.w * job.scale, tpl.h * job.scale); ctx.clip();
+      if (!tpl.wide) { ctx.beginPath(); ctx.rect(job.dx * job.scale, job.dy * job.scale, tpl.w * job.scale, tpl.h * job.scale); ctx.clip(); } // wide: 바깥까지 배경을 그리는 양식
     }
-    paint(ctx, { doc, pageIndex: job.pageIndex, works, res, scale: job.scale, dx: job.dx, dy: job.dy, bleed: job.bleed });
+    paint(ctx, { doc, pageIndex: job.pageIndex, works, res, scale: job.scale, dx: job.dx, dy: job.dy, bleed: job.bleed, t });
+  } finally { ctx.restore(); }
+}
+/** 저장할 그림 하나를 새 캔버스에 그린다. 다 쓰면 부른 쪽이 비운다. */
+export function drawJob(job, view) {
+  const canvas = document.createElement('canvas'); canvas.width = job.w; canvas.height = job.h;
+  try {
+    const ctx = canvas.getContext('2d', { alpha: false }); if (!ctx) throw tooBig();
+    drawPart(ctx, job, view);
     return canvas;
   } catch (e) { canvas.width = canvas.height = 0; throw e; }
 }

@@ -28,7 +28,7 @@ export function layerPanel(ed) {
   /** 색 단추 줄. none이 있으면 색을 뺄 수도 있다 */
   function colors(prefix, key, none) {
     const own = h('input', { type: 'color', 'aria-label': prefix + '직접 고르기', oninput: () => put({ [key]: own.value.toUpperCase() }, key), onchange: next });
-    const set = PALETTE.map(c => h('button', { type: 'button', 'aria-label': `${prefix}색 ${c}`, vars: { background: c }, onclick: () => { next(); put({ [key]: c }, key); } }));
+    const set = PALETTE.map(c => h('button', { type: 'button', 'aria-label': `${prefix}색 ${c}`, vars: { '--k': c }, onclick: () => { next(); put({ [key]: c }, key); } }));
     const off = none && h('button', { type: 'button', class: 'no', 'aria-label': prefix + '없음', onclick: () => { next(); put({ [key]: null }, key); } });
     refill.push(() => { const c = cur()[key]; if (c) own.value = c.slice(0, 7).toLowerCase(); for (const b of set) b.setAttribute('aria-pressed', String(b.getAttribute('aria-label').endsWith(' ' + c))); off && off.setAttribute('aria-pressed', String(!c)); });
     return h('div', { class: 'sw' }, off, set, own);

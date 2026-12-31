@@ -4,7 +4,7 @@ import { openDialog } from '../ui/dialog.js';
 import { pageThumbs } from '../ui/pages.js';
 import { tplOf } from '../templates/index.js';
 import { checkExport } from '../core/guard.js';
-import { openLogin, field, OFFLINE } from './account.js';
+import { joinDko, field, OFFLINE } from './login.js';
 import { postShots, shotCount, LIMIT } from './shots.js';
 import { stopReason, clip } from './dko.js';
 import { toDko } from './mine.js';
@@ -28,14 +28,14 @@ async function cleared(app, dko) {
   return !up || await tellBox(app, '이미 올라가 있습니다', `지난번에 올리던 글이 DKO에 올라가 있습니다: ${was.title}`, close => [toDko(up.url, 'btn w'), h('button', { type: 'button', class: 'btn', onclick: () => close(true) }, '새로 올리기')]) === true;
 }
 let opening = false;
-export async function openSend(app, doc, session) {
-  if (opening) return; opening = true;
+export async function openSend(app, doc, us) {
+  const { session } = us, view = app.view, here = () => app.view === view; if (opening) return; opening = true; // 기다리는 동안 다른 화면으로 갔으면 창을 띄우지 않는다
   try {
     if (!session.me) app.notice('DKO에 연결하는 중입니다.');
-    const dko = await session.get(), me = dko.me ?? await openLogin(app, session); if (!me) return;
+    const dko = await session.get(), me = await joinDko(app, us, here); if (!me || !here()) return;
     const stop = stopReason(me); if (stop) { await tellBox(app, '지금은 올릴 수 없습니다', stop); return; }
-    if (!await cleared(app, dko)) return;
-    const channels = (await dko.channels()).filter(c => c.can); if (!channels.length) { app.notice(WHY.channel); return; }
+    if (!await cleared(app, dko) || !here()) return;
+    const channels = (await dko.channels()).filter(c => c.can); if (!here()) return; if (!channels.length) { app.notice(WHY.channel); return; }
     form(app, doc, dko, channels, session);
   } catch { app.notice(OFFLINE); } finally { opening = false; }
 }
@@ -44,12 +44,13 @@ function form(app, doc, dko, channels, session) {
   let busy = false, open = true, unsure = null, tried = false, shots = null, stop = null, unwatch = () => {}; // stop: 올리는 동안 그만둘 수 있게 하는 것
   openDialog(app.root, { title: 'DKO에 올리기', cls: 'tall', hold: () => busy, build(close) {
     const pages = () => [...picked].sort((a, b) => a - b), body = h('textarea', { rows: 4, maxLength: 3000 }), title = h('input', { type: 'text', value: postTitle(doc), maxLength: 80, oninput: () => sync() });
-    const to = h('select', {}, channels.map(c => h('option', { value: c.id }, c.name))); if (channels.some(c => c.id === 'free')) to.value = 'free';
+    const to = h('select', { autofocus: !many }, channels.map(c => h('option', { value: c.id }, c.name))); if (channels.some(c => c.id === 'free')) to.value = 'free'; // 한 장이면 맨 앞이 로그아웃이라, 열자마자 Enter를 눌러도 나가지지 않게 채널에서 시작한다
     const agree = h('input', { type: 'checkbox', onchange: () => sync() }), what = h('b'), warn = h('div', { class: 'warn' }, what, h('label', {}, agree, '이대로 올리겠습니다')), note = h('div', { class: 'notes' }), over = h('p', { class: 'warnline' }, `한 번에 ${LIMIT.count}장까지 올릴 수 있습니다.`);
-    const draw = () => pageThumbs(app, doc, { picked, onChange: () => { shots = null; sync(); } }), who = h('p', { class: 'hint' }), name = () => { who.textContent = dko.me ? `올리는 사람: ${dko.me.nick || '크루'}` : '로그인되어 있지 않습니다'; };
+    const draw = () => pageThumbs(app, doc, { picked, onChange: () => { shots = null; sync(); } }), who = h('p', { class: 'hint' }), change = h('button', { type: 'button', class: 'oldway', onclick: async () => { try { await dko.logout(); } catch { say.textContent = OFFLINE; return; } close(); app.notice('로그아웃했습니다. DKO에 올리기를 다시 눌러 로그인해 주세요.'); } }, '다른 사람이면 로그아웃'), name = () => { change.hidden = !dko.me || !!dko.by; // 예전 닉네임으로 들어온 사람의 이름은 머리띠에 없어서, 함께 쓰는 기기에서 앞 사람인 줄 모를 수 있다
+      who.textContent = dko.me ? `올리는 사람: ${dko.me.nick || '크루'}` : '로그인되어 있지 않습니다'; };
     let thumbs = draw(); name();
     const say = h('p', { class: 'say', role: 'status' }), go = h('button', { type: 'button', class: 'btn', onclick: () => unsure ? again() : send() }), no = h('button', { type: 'button', class: 'btn w', onclick: () => stop ? quit() : close() }, '취소');
-    const all = h('fieldset', {}, h('div', {}, many && h('h3', {}, '어떤 장을 올릴까요?'), thumbs), over, who, field('채널', to), field('제목', title), field('본문', body), note, warn);
+    const all = h('fieldset', {}, h('div', {}, many && h('h3', {}, '어떤 장을 올릴까요?'), thumbs), over, h('div', { class: 'whoami' }, who, change), field('채널', to), field('제목', title), field('본문', body), note, warn);
 
     function sync() {
       const { notes } = checkExport({ doc, tpl, works: app.works, pages: pages(), brand: true }), names = why => notes.filter(n => n.why === why).map(n => many ? `${n.page + 1}번째 장 ${n.label}` : n.label).join(', '), sample = names('sample'), art = names('art');

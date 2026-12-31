@@ -5,6 +5,7 @@ import { TEMPLATES, GROUPS, forGroup } from '../templates/index.js';
 import { newDoc } from '../core/doc.js';
 import { getMark } from '../render/brand.js';
 import { MIXED } from '../gallery/find.js';
+import { makeWall } from './wall.js';
 
 export const workNow = app => app.works.find(w => w.id === app.last.work) ?? app.works[0];
 export const openForm = (app, tpl, work = workNow(app)) => app.go('edit', { doc: newDoc(tpl, work, app.works, app.now()) });
@@ -13,7 +14,7 @@ export function formCard(app, tpl, work) {
   const canvas = shot(tpl), pages = tpl.kinds.length > 1 ? `, ${tpl.kinds.length}장` : tpl.slices > 1 ? `, ${tpl.slices}장` : '';
   thumb(canvas, newDoc(tpl, work, app.works, app.now()), 0, app).catch(() => {});
   return h('figure', { class: 'f', vars: { '--r': tpl.w / tpl.h } },
-    h('button', { type: 'button', class: 'open', 'aria-label': `${work.name} ${tpl.name} 양식으로 만들기`, onclick: () => openForm(app, tpl, work) }, canvas),
+    h('button', { type: 'button', class: 'open', 'aria-label': `${work.name} ${tpl.name} 양식으로 만들기`, onclick: () => openForm(app, tpl, work) }, h('span', { class: 'fc', vars: { '--r': tpl.w / tpl.h } }, canvas)),
     h('figcaption', {}, tpl.name, h('span', {}, GROUPS.find(g => g[0] === tpl.group)[1] + pages)));
 }
 /** 연결 상태와 작품 목록에 대해 알릴 것 */
@@ -30,7 +31,7 @@ export function notices(app) {
 export const tabs = (app, at) => { const seg = choices([{ id: 'make', label: '디자인', small: String(MIXED.length) }, { id: 'auto', label: '한 줄로 만들기' }, { id: 'fill', label: '작품 양식', small: String(TEMPLATES.length) }], at, id => app.go(id)); seg.classList.add('tabs'); return seg; };
 
 export function fillView(app) {
-  const page = h('div', { class: 'page' }), filters = h('div', { class: 'flt' }), wall = h('div', { class: 'wall' });
+  const page = h('div', { class: 'page' }), filters = h('div', { class: 'flt' }), wall = makeWall();
   let shown = '';
 
   function drawWall() {

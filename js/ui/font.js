@@ -1,4 +1,5 @@
 // 글꼴 짝: 내 글을 적어 제목과 본문에 어울리는 글꼴 짝을 견주어 본다.
+import { cell } from './icons.js';
 import { h } from './dom.js';
 import { openDialog } from './dialog.js';
 import { toolTabs } from './tools.js';
@@ -44,7 +45,7 @@ export function fontView(app) {
 
 function openPair(app, pair, o) {
   const dl = openDialog(app.root, { title: pair.name, cls: 'look tall', build: close => {
-    const make = h('button', { type: 'button', class: 'btn xl', autofocus: true, onclick: async () => { make.disabled = true; try { await loadFonts([pair.title.font, pair.body.font]); if (!dl.box.isConnected) return; close(); app.go('edit', { doc: boardOf(pair, o, app.now()) }); } catch { app.notice('글꼴을 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'); make.disabled = false; } } }, '이 짝으로 만들기');
+    const make = h('button', { type: 'button', class: 'btn xl go', autofocus: true, onclick: async () => { make.disabled = true; try { await loadFonts([pair.title.font, pair.body.font]); if (!dl.box.isConnected) return; close(); app.go('edit', { doc: boardOf(pair, o, app.now()) }); } catch { app.notice('글꼴을 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'); make.disabled = false; } } }, '이 짝으로 만들기', cell('go'));
     return [h('div', { class: 'lk' }, h('div', { class: 'stage pws' }, words(pair, o)), h('div', { class: 'who' }, h('div', { class: 'opts' },
       h('dl', { class: 'uses1' }, h('dt', {}, '제목'), h('dd', {}, NAMES[pair.title.font]), h('dt', {}, '본문'), h('dd', {}, NAMES[pair.body.font]), h('dt', {}, '어울리는 곳'), h('dd', {}, pair.fit)),
       h('div', { class: 'nexts' }, h('h3', {}, '이어서'), h('button', { type: 'button', class: 'btn w', onclick: () => { close(); const was = app.logo ?? app.last.logo; app.logo = null; app.remember({ logo: { name: '', mark: NO_MARK, ...was, font: pair.title.font } }); app.go('logo'); } }, '제목 글꼴로 로고 만들기'), h('button', { type: 'button', class: 'btn w', onclick: () => { close(); putInBrand(app, { title: pair.title.font, body: pair.body.font }, '글꼴을'); } }, '내 브랜드에 담기'))),

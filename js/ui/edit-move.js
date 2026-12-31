@@ -1,5 +1,5 @@
 // 판 위에서 조각을 고르고, 옮기고, 키우고, 돌린다. 손잡이와 맞춤선은 화면에만 있고 저장한 그림에는 나오지 않는다.
-import { h } from './dom.js';
+import { h, outside } from './dom.js';
 import * as L from '../core/layers.js';
 import { refit } from '../render/layers.js';
 
@@ -125,7 +125,7 @@ export function mover(ed) {
   const LISTEN = [['pointermove', move], ['pointerup', up], ['pointercancel', up]];
 
   // --- 단축키와 붙여넣기
-  const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || !!document.querySelector('dialog[open]');
+  const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || !!document.querySelector('dialog[open]') || outside(ed.app.root, e);
   /** 처리했으면 참 */
   function key(e) {
     if (typing(e) || e.isComposing) return false;

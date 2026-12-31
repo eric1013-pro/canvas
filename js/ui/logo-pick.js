@@ -48,7 +48,7 @@ export function symbolPicker(app, o, { kinds, chosen, now, changed = () => {} })
     if (kind === 'photo') {
       const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', onchange: async () => {
         const f = file.files[0]; file.value = ''; if (!f) return; if (!app.store) { app.notice('아직 연결하는 중입니다. 잠시 뒤에 다시 해 주세요.'); return; }
-        app.notice('그림을 넣는 중입니다.'); try { const p = await prepareUpload(f), src = await app.store.putImage(p), old = o.mark.src; o.mark = { ...o.mark, src, w: p.w, h: p.h }; if (!gone) { draw(); now(); if (old && ![app.logo, app.icon, app.last.logo, app.last.icon].some(x => x?.mark?.src === old)) app.store.release([old]).catch(() => {}); } } catch (e) { app.notice(FAILS[e.code] ?? e.message); }
+        app.notice('그림을 넣는 중입니다.'); try { const p = await prepareUpload(f), src = await app.store.putImage({ ...p, from: 'logo' }), old = o.mark.src; o.mark = { ...o.mark, src, w: p.w, h: p.h }; if (!gone) { draw(); now(); if (old && !app.held().has(old)) app.store.release([old]).catch(() => {}); } } catch (e) { app.notice(FAILS[e.code] ?? e.message); }
       } });
       list.replaceChildren(h('label', { class: 'btn w up' }, file, h('span', {}, o.mark.src ? '다른 그림 올리기' : '그림 올리기')), h('p', { class: 'hint' }, '배경이 투명한 PNG가 가장 깔끔합니다. 올린 그림은 이 앱 안에만 있습니다.'));
     } else list.replaceChildren(h('div', { class: 'its' }, kind === 'shape' ? Object.entries(MARKS).map(([id, [label]]) => item(id, label, c)) : kind === 'object' ? PICTURES.map(id => item(id, OBJECTS[id].name, { ...c, a: OBJECTS[id].color ?? c.a })) : []));

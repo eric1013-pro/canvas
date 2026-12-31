@@ -1,4 +1,5 @@
 // 한 줄로 만들기: 적은 글을 읽은 결과와, 그것으로 채운 디자인. 글은 이 기기에서만 읽는다.
+import { makeWall } from './wall.js';
 import { h, choices } from './dom.js';
 import { filledCard } from './design.js';
 import { tabs } from './fill.js';
@@ -26,7 +27,7 @@ export function autoView(app, arg) {
   const latest = () => { if (timer) draw(); return { ...o.info }; };
   let o = app.auto = arg?.text ? begin(arg.text) : app.auto ?? { text: '', info: null, size: null, n: STEP };
   let list = [], shown = '', timer;
-  const box = lineBox(o.text, v => { o.text = v; }), count = h('p', { class: 'count', role: 'status' }), wall = h('div', { class: 'wall' }), body = h('div');
+  const box = lineBox(o.text, v => { o.text = v; }), count = h('p', { class: 'count', role: 'status' }), wall = makeWall(), body = h('div');
   const search = h('button', { type: 'button', class: 'btn w', hidden: true, onclick: () => { app.find = null; app.go('make', { q: o.info.title }); } });
   const more = h('button', { type: 'button', class: 'btn w', hidden: true, onclick: () => { const from = wall.children.length; o.n = from + STEP; grow(); wall.children[from]?.querySelector('.open').focus({ preventScroll: true }); } });
   const wear = wearBar(app, () => draw()), gist = h('span', { class: 'gist' }), boxes = {};

@@ -15,7 +15,7 @@ const said = e => FAILS[e?.code] ?? '하지 못했습니다. 잠시 뒤에 다�
 
 export function libraryView(app) {
   let alive = true, docs = null, stop = null, broken = false, shown = '', busy = false, pics = new Map();
-  const now = () => app.now(), find = id => docs.find(d => d.id === id), body = h('div', { class: 'stack' }), page = h('div', { class: 'page' }, h('h1', {}, '보관함'), body);
+  const now = () => app.now(), find = id => docs.find(d => d.id === id), body = h('div', { class: 'stack' }), page = h('div', { class: 'page' }, h('div', { class: 'shelfhead' }, h('h1', {}, '보관함'), app.shelf?.()), body);
 
   /** 저장소에 쓰는 일. 하는 동안 다른 일을 받지 않고, 실패하면 까닭을 알린다 */
   async function work(fn, done) {
@@ -36,8 +36,8 @@ export function libraryView(app) {
   const load = file => work(async () => {
     app.notice('불러오는 중입니다.');
     try {
-      const { added, skipped, brands } = await unpackDocs(file, app.store, app.works ?? [], now(), app.brands);
-      return `작업 ${added}개${brands ? `와 내 브랜드 ${brands}개` : ''}를 불러왔습니다.` + (skipped ? ` ${skipped}개는 읽을 수 없어 건너뛰었습니다.` : '');
+      const { added, skipped, brands, lost } = await unpackDocs(file, app.store, app.works ?? [], now(), app.brands);
+      return `작업 ${added}개${brands ? `와 내 브랜드 ${brands}개` : ''}를 불러왔습니다.` + (skipped ? ` ${skipped}개는 읽을 수 없어 건너뛰었습니다.` : '') + (lost ? ` 그림 ${lost}개는 너무 크거나 읽을 수 없어 빠졌습니다.` : '');
     } catch (e) {
       if (!alive) return;
       await openDialog(app.root, { title: '불러오지 못했습니다', cls: 'ask', build: close => [h('p', {}, (e.added ? `작업 ${e.added}개를 불러온 다음 멈췄습니다. ` : '') + said(e)), h('div', { class: 'end' }, h('button', { type: 'button', class: 'btn', onclick: () => close() }, '확인'))] }).result;

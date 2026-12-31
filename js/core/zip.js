@@ -25,6 +25,7 @@ async function inflate(body, size) {
 /** zip을 Map(이름 → 내용)으로 */
 export async function zipRead(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), out = new Map(), text = new TextDecoder();
+  let room = 1e7 + bytes.length * 20; // 풀어서 이보다 커지면 일부러 부풀린 파일이다. 그림은 거의 줄지 않는다
   try {
     let end = bytes.length - 22;
     const far = Math.max(0, end - 65535); // 끝 표시 뒤에는 설명이 65535바이트까지만 올 수 있다
@@ -34,9 +35,9 @@ export async function zipRead(bytes) {
       if (v.getUint32(at, true) !== 0x02014b50) throw wrong();
       const crc = v.getUint32(at + 16, true), way = v.getUint16(at + 10, true), packed = v.getUint32(at + 20, true), size = v.getUint32(at + 24, true), name = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true);
       if (v.getUint32(head, true) !== 0x04034b50) throw wrong();
-      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), raw = bytes.subarray(from, from + packed), body = way === 0 ? raw : way === 8 && size < 1e9 ? await inflate(raw, size) : null;
+      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), raw = bytes.subarray(from, from + packed), body = (room -= size) < 0 ? null : way === 0 ? raw : way === 8 ? await inflate(raw, size) : null;
       if (body?.length !== size || crc32(body) !== crc) throw wrong();
-      out.set(text.decode(bytes.subarray(at + 46, at + 46 + name)), body);
+      out.set(text.decode(bytes.subarray(at + 46, at + 46 + name)).replaceAll('\\', '/'), body); // 윈도우의 어떤 도구는 폴더를 \로 적는다
       at += 46 + name + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
     }
   } catch { throw wrong(); }

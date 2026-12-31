@@ -1,4 +1,6 @@
 // 로고 만들기: 이름과 심볼, 색을 고르면 24가지로 그려 보고, 고른 것을 투명 PNG나 SVG로 저장한다.
+import { cell } from './icons.js';
+import { makeWall } from './wall.js';
 import { h, choices } from './dom.js';
 import { openDialog } from './dialog.js';
 import { carry, shot, thumb } from './thumb.js';
@@ -24,7 +26,7 @@ const valueOf = o => { const name = o.name.trim() || SAMPLE; return logoValue({ 
 export const logoDoc = (o, form, dark, now) => docOf(logoDesign(form, valueOf(o), palOf(o)), Number(dark), now, null, `${o.name.trim() || SAMPLE} 로고`);
 
 export function logoView(app) {
-  const o = app.logo ??= kept(app.last.logo), wall = h('div', { class: 'wall' }), hint = h('p', { class: 'hint' }), again = redraw(app, 'logo', o, draw), { now, soon } = again;
+  const o = app.logo ??= kept(app.last.logo), wall = makeWall(), hint = h('p', { class: 'hint' }), again = redraw(app, 'logo', o, draw), { now, soon } = again;
   const name = textBox(o, 'name', '이름', MAX_NAME, SAMPLE, soon);
   /** 벽을 다시 그린다. 새 그림이 나올 때까지 전 그림을 깔아 둔다 */
   function draw() {
@@ -33,7 +35,7 @@ export function logoView(app) {
     wall.replaceChildren(...formsFor(valueOf(o)).map(form => {
       const d = logoDesign(form, valueOf(o), palOf(o)), c = carry(shot(d), old.get(form));
       thumb(c, () => logoDoc(o, form, o.dark, app.now()), 0, app).catch(() => {});
-      return h('figure', { class: 'f', vars: { '--r': d.w / d.h } }, h('button', { type: 'button', class: 'open', 'data-id': form, 'aria-label': `${d.name} 로고 보기`, onclick: () => { if (!o.name.trim()) { app.notice('이름을 먼저 적어 주세요.'); name.querySelector('input').focus(); return; } again.flush(); openLogo(app, o, form); } }, c), h('figcaption', {}, d.name));
+      return h('figure', { class: 'f', vars: { '--r': d.w / d.h } }, h('button', { type: 'button', class: 'open', 'data-id': form, 'aria-label': `${d.name} 로고 보기`, onclick: () => { if (!o.name.trim()) { app.notice('이름을 먼저 적어 주세요.'); name.querySelector('input').focus(); return; } again.flush(); openLogo(app, o, form); } }, h('span', { class: 'fc', vars: { '--r': d.w / d.h } }, c)), h('figcaption', {}, d.name));
     }));
   }
   const syms = symbolPicker(app, o, { kinds: ['shape', 'object', 'letter', 'photo', 'none'], chosen: () => valueOf(o).mark, now }), colors = colorPicker(o, { now, soon, done: syms.draw });
@@ -50,7 +52,7 @@ export function openLogo(app, o, form) {
   const v = valueOf(o), d = logoDesign(form, v, palOf(o)), photo = v.mark.kind === 'photo'; let dark = o.dark, how = 'clear', job, busy = false, turn = 0;
   const stage = h('div', { class: 'stage', role: 'group', 'aria-label': '미리 보기' }), say = h('p', { class: 'say', role: 'status' });
   const dl = openDialog(app.root, { title: d.name, cls: 'look tall', build: close => {
-    const go = h('button', { type: 'button', class: 'btn xl go', autofocus: true, onclick: save }, '저장'), edit = h('button', { type: 'button', class: 'btn w', onclick: async () => { try { const doc = await job; if (!dl.box.isConnected) return; close(); app.go('edit', { doc, dirty: true }); } catch { say.textContent = FAILS.font_failed; } } }, '더 고치기');
+    const go = h('button', { type: 'button', class: 'btn xl go', autofocus: true, onclick: save }, '저장', cell('save')), edit = h('button', { type: 'button', class: 'btn w', onclick: async () => { try { const doc = await job; if (!dl.box.isConnected) return; close(); app.go('edit', { doc, dirty: true }); } catch { say.textContent = FAILS.font_failed; } } }, '더 고치기');
     async function save() {
       if (busy) return; if (!app.store) { say.textContent = '아직 연결하는 중입니다. 잠시 뒤에 다시 눌러 주세요.'; return; }
       busy = go.disabled = true; say.textContent = '그리는 중입니다'; let message = '';

@@ -103,7 +103,7 @@ export function tools(ed) {
     bg: () => {
       const own = h('input', { type: 'color', 'aria-label': '다른 배경 색 고르기', oninput: () => paint(own.value.toUpperCase()) }), now = () => ed.doc.pages[ed.page];
       const paint = c => ed.commit(D.setOpt(ed.doc, ed.page, 'bg', c), 'bg'), put = (src, more) => ed.commit(D.setImage(ed.doc, ed.page, 'bg', { src, from: undefined, fromName: undefined, ...more }), 'bgsrc');
-      const set = PALETTE.map(c => h('button', { type: 'button', 'aria-label': '색 ' + c, vars: { background: c }, onclick: () => paint(c) })), out = h('button', { type: 'button', class: 'btn w', onclick: () => ed.commit(D.dropImage(ed.doc, ed.page, 'bg')) }, '배경 그림 빼기');
+      const set = PALETTE.map(c => h('button', { type: 'button', 'aria-label': '색 ' + c, vars: { '--k': c }, onclick: () => paint(c) })), out = h('button', { type: 'button', class: 'btn w', onclick: () => ed.commit(D.dropImage(ed.doc, ed.page, 'bg')) }, '배경 그림 빼기');
       redo = () => { const c = now().opts.bg ?? '#FFFFFF'; own.value = c.toLowerCase(); for (const b of set) b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === '색 ' + c)); out.hidden = !now().images.bg; };
       return [group('색', h('div', { class: 'sw' }, set, own)), group('그림', h('div', { class: 'two' }, fileButton('배경 그림 올리기', async f => { const src = await upload(f); if (src && ed.alive()) put(src); }), out)), ...pictures(put)];
     },

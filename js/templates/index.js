@@ -20,8 +20,11 @@ import comic from './comic.js';
 import free from './free.js';
 
 export const TEMPLATES = [slant, extra, chat, receipt, silhouette, hills, figure, dday, weather, phones, beforeafter, blueprint, metro, film, store, card, stamps, comic];
+const more = [];
+/** 벽에는 나오지 않고 작업의 양식으로만 알아보는 것을 더한다 */
+export const addTemplates = list => { more.push(...list); };
 /** 빈 판은 양식 벽에 나오지 않지만 작업의 양식으로는 알아본다 */
-export const byId = id => TEMPLATES.find(t => t.id === id) ?? (id === free.id ? free : undefined);
+export const byId = id => TEMPLATES.find(t => t.id === id) ?? more.find(t => t.id === id) ?? (id === free.id ? free : undefined);
 const sized = new WeakMap();
 /** 작업의 양식. 작업에 크기가 적혀 있으면 그 크기로 */
 export function tplOf(doc) {

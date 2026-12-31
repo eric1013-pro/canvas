@@ -1,5 +1,6 @@
 // 작업을 파일로 내보내고 불러온다. 파일은 zip이고 안에 canvas.json과 쓰인 그림이 들어 있다.
 import { zipStore, zipRead } from '../core/zip.js';
+import { picSize, tooBig } from '../core/picsize.js';
 import { imageIds, newId, MAX_PAGES } from '../core/doc.js';
 import { brandSrcs, soundBrand } from '../core/brand.js';
 import { soundLayer, isColor, isSrc, MAX_LAYERS } from '../core/layers.js';
@@ -53,19 +54,21 @@ async function draws(doc, works, store) {
   try { const res = await prepare(doc, works, store, true); doc.pages.forEach((p, pageIndex) => { tpl.slots(p); paint(canvas.getContext('2d'), { doc, pageIndex, works, res, scale }); }); return true; } catch (e) { if (e.code === 'font_failed') throw e; return false; }
 }
 
-/** mine: 이미 있는 내 브랜드. 같은 것이 파일에도 있으면 있는 것을 그대로 둔다. { added: 들인 작업의 수, skipped: 읽지 못해 건너뛴 수, brands: 들인 브랜드의 수(있을 때만) }. 도중에 못 쓰게 되면 e.added에 그때까지 들인 수를 담아 던진다 */
+/** mine: 이미 있는 내 브랜드. 같은 것이 파일에도 있으면 있는 것을 그대로 둔다. { added: 들인 작업의 수, skipped: 읽지 못해 건너뛴 수, brands: 들인 브랜드의 수, lost: 너무 크거나 읽을 수 없어 뺀 그림의 수(있을 때만) }. 도중에 못 쓰게 되면 e.added에 그때까지 들인 수를 담아 던진다 */
 export async function unpackDocs(file, store, works = [], now = new Date(), mine = []) {
   let parts, list, root; // root: 풀었다가 다시 묶으면 폴더 안에 들어 있다
   try { parts = await zipRead(new Uint8Array(await file.arrayBuffer())); const at = [...parts.keys()].filter(n => n === LIST || (n.endsWith('/' + LIST) && !n.startsWith('__MACOSX'))).sort((a, b) => a.length - b.length)[0]; root = at.slice(0, -LIST.length); list = JSON.parse(new TextDecoder().decode(parts.get(at))); } catch { throw bad(); }
   if (list?.app !== 'canvas' || list.v !== 1 || !Array.isArray(list.docs)) throw bad();
-  const known = new Map(), sizes = new Map(); // 여러 작업이 함께 쓰는 그림은 한 번만 넣는다. sizes: 그림의 진짜 크기
+  const known = new Map(), sizes = new Map(), lost = new Set(); // 여러 작업이 함께 쓰는 그림은 한 번만 넣는다. sizes: 그림의 진짜 크기
   let added = 0, skipped = 0, brands = 0;
-  /** 파일 안의 그림 하나를 저장소에 넣는다. 그림이 아닌 것은 빈 자리로 둔다 */
+  /** 파일 안의 그림 하나를 저장소에 넣는다. 그림이 아니거나 펼치지 못할 만큼 큰 것은 빈 자리로 둔다 */
   async function bring(id, fresh) {
     const bytes = parts.get(root + 'images/' + id), about = list.images?.[id];
-    if (known.has(id) || !bytes) return;
+    if (known.has(id) || lost.has(id) || !bytes) return;
+    const size = picSize(bytes);
+    if (!size || tooBig(size)) { lost.add(id); return; }
     const blob = new Blob([bytes], { type: ['image/png', 'image/jpeg', 'image/webp'].includes(about?.type) ? about.type : 'image/png' }), bmp = await createImageBitmap(blob).catch(() => null);
-    if (!bmp) return;
+    if (!bmp) { lost.add(id); return; }
     const { width: w, height: h } = bmp;
     bmp.close();
     known.set(id, await store.putImage({ blob, w, h, alpha: about?.alpha === true, name: str(about?.name, '') }));
@@ -93,5 +96,5 @@ export async function unpackDocs(file, store, works = [], now = new Date(), mine
       const put = await store.addBrand({ ...b, logo: { light: pic(b.logo.light), dark: pic(b.logo.dark) }, photos: b.photos.map(to).filter(Boolean) }); if (put) brands++; else await drop(fresh);
     } catch (e) { await drop(fresh); throw Object.assign(e, { added }); }
   }
-  return { added, skipped, ...(brands && { brands }) };
+  return { added, skipped, ...(brands && { brands }), ...(lost.size && { lost: lost.size }) };
 }

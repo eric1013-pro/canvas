@@ -1,4 +1,5 @@
 // 앱 아이콘: 심볼과 색을 골라 휴대폰과 브라우저에서 어떻게 보일지 보고, 쓸 크기를 묶음으로 저장한다.
+import { cell } from './icons.js';
 import { h, choices } from './dom.js';
 import { carry, shot, thumb } from './thumb.js';
 import { toolTabs } from './tools.js';
@@ -38,7 +39,7 @@ export function iconView(app) {
     } catch (e) { message = FAILS[e.code] ?? FAILS.other; } finally { busy = go.disabled = false; }
     say.textContent = message;
   }
-  const go = h('button', { type: 'button', class: 'btn xl go', onclick: save }, '묶음으로 저장'), edit = h('button', { type: 'button', class: 'btn w', onclick: async () => { again.flush(); try { const doc = await iconDoc(valueOf(o), palOf(o), app.now(), label() + ' 아이콘'); if (!gone && location.hash === '#icon') app.go('edit', { doc, dirty: true }); } catch { say.textContent = FAILS.font_failed; } } }, '더 고치기');
+  const go = h('button', { type: 'button', class: 'btn xl go', onclick: save }, '묶음으로 저장', cell('save')), edit = h('button', { type: 'button', class: 'btn w', onclick: async () => { again.flush(); try { const doc = await iconDoc(valueOf(o), palOf(o), app.now(), label() + ' 아이콘'); if (!gone && location.hash === '#icon') app.go('edit', { doc, dirty: true }); } catch { say.textContent = FAILS.font_failed; } } }, '더 고치기');
   const syms = symbolPicker(app, o, { kinds: ['shape', 'object', 'letter', 'photo'], chosen: () => valueOf(o).mark, now, changed: drawScale }), colors = colorPicker(o, { now, soon, done: syms.draw });
   const paints = choices(PAINTS.map(([id, text]) => ({ id, label: text })), o.paint, id => { o.paint = id; now(); });
   const app4 = () => h('span', { class: 'ap' }, h('i'), h('em')), show = (text, ...kids) => h('figure', { class: 'show' }, h('div', {}, kids), h('figcaption', {}, text));

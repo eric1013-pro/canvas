@@ -1,0 +1,6 @@
+/* 색종이의 색. 테마마다 이름이 같아야 한다(tests/unit/theme.test.mjs). 새 테마는 여기와 js/ui/theme.js에 더한다
+   st 무대, edge 무대의 아랫변, night 무대 위의 두께, k 무대 위의 단추, ke 그 두께, lit 윗변의 빛, m 큰 단추, p 작은 단추, ms 그 두께, ac 강조, cell 화살표 칸
+   s 옅은 단추, se 그 두께, field 칸, floor 그림 뒤의 바닥, side 카드의 두께, o 고른 단추(뒷면의 색), oe 그 두께, od 먹색 위에서 고른 것
+   ear 접힌 귀: s 옅은 단추, w 흰 단추, k 무대 위의 단추, o 고른 단추, 1과 2 카드. back 뒷면, sub 설명 글 */
+:root,[data-theme=green]{--st1:#0DA172;--st2:#008C60;--edge:#006B49;--night:#004A32;--k1:#007F57;--k2:#006E4A;--ke:#00452F;--lit:#9BF0CC;--m1:#0C9C6D;--m2:#007F57;--p1:#00845A;--p2:#00744F;--ms:#004A32;--ac:#00794F;--cell:#DDF6EB;--s1:#F2F7F4;--s2:#E3EDE8;--se:#9DB5AA;--field:#EDF4F0;--floor:#D9E6DF;--side:#B9CBC2;--o1:#FF86B0;--o2:#FA5F95;--oe:#96194A;--od:#FF94B9;--ear-s:#FFB3CC;--ear-w:#FF94B9;--ear-k:#FF7FAA;--ear-o:#0C9C6D;--ear-1:#FFA3C2;--ear-2:#F4618F;--back:#FF86B0;--sub:#4F6259}
+[data-theme=pink]{--st1:#F0397A;--st2:#E02066;--edge:#A80F47;--night:#6E0630;--k1:#BE1553;--k2:#A80F47;--ke:#5C0427;--lit:#FFC0D6;--m1:#F0397A;--m2:#D31A5C;--p1:#D31A5C;--p2:#BE1553;--ms:#7A0A38;--ac:#C71455;--cell:#FFE4EE;--s1:#FDF5F8;--s2:#F7E7EE;--se:#C9A9B5;--field:#F8EEF2;--floor:#F1DEE5;--side:#DBC2CC;--o1:#46DFB7;--o2:#28C99E;--oe:#0A6B54;--od:#6FE8C7;--ear-s:#9DE8D1;--ear-w:#4FDDB8;--ear-k:#37D6B0;--ear-o:#E02066;--ear-1:#6FE8C7;--ear-2:#22B58D;--back:#37D6B0;--sub:#6E545D}

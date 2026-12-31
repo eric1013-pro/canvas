@@ -13,6 +13,9 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** 앱 밖의 것이 받은 키인지: 앱 위에 뜬 THRE3RIC ID의 창처럼. 그 창은 떠 있는 동안 앱을 잠근다(inert). 아무것도 고르지 않았을 때는 body가 받는다 */
+export const outside = (root, e) => { const t = e.target; return root.inert || t?.nodeType === 1 && t !== document.body && t !== document.documentElement && !root.contains(t); };
+
 /** 여럿 중 하나를 고르는 단추 줄 */
 export function choices(items, chosen, onPick) {
   const box = h('div', { class: 'seg' });

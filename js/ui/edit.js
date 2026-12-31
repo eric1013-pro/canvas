@@ -1,5 +1,6 @@
 // 편집: 가운데 그림, 왼쪽 넣는 도구와 장 목록, 오른쪽 조정. 모든 변경은 commit 하나로 지나간다.
-import { h, icon } from './dom.js';
+import { h, choices, icon, outside } from './dom.js';
+import { cell } from './icons.js';
 import { overlay } from './edit-over.js';
 import { panel, KINDS } from './edit-panel.js';
 import { mover } from './edit-move.js';
@@ -8,6 +9,7 @@ import { layerPanel } from './edit-layer.js';
 import { openDialog } from './dialog.js';
 import { openExport } from './export.js';
 import { shot, thumb } from './thumb.js';
+import { calm, onCalm } from './play.js';
 import { tplOf } from '../templates/index.js';
 import { prepare, paint, workOf } from '../render/paint.js';
 import { refit } from '../render/layers.js';
@@ -22,22 +24,24 @@ const BACK = 'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3', FORTH = 'm15 5 5 5-5 5m5
 
 /** arg: { doc, baseRev?, pageIndex?, dirty?, delay? } */
 /** 바뀌면 글의 높이를 다시 재야 하는 값 */
-const FITS = ['v', 'w', 'size', 'font', 'weight', 'lh', 'track', 'plate'];
+const NONE = [], FITS = ['v', 'w', 'size', 'font', 'weight', 'lh', 'track', 'plate'];
 
 export function editView(app, arg) {
   const tpl = tplOf(arg.doc), many = tpl.kinds[0] !== 'main', board = { w: tpl.w, h: tpl.h }, meta = { id: arg.doc.id, name: arg.doc.name };
-  let hist = createHistory(arg.doc), page = Math.min(arg.pageIndex ?? 0, arg.doc.pages.length - 1), hits = [], alive = true, frame = 0, res = null, loaded = null, saver, thumbs = 0, picked = [];
+  let hist = createHistory(arg.doc), page = Math.min(arg.pageIndex ?? 0, arg.doc.pages.length - 1), hits = [], alive = true, frame = 0, res = null, loaded = null, saver, grip, thumbs = 0, picked = [];
+  const film = tpl.moves; let moving = !!film && !calm(), began = 0, seen = [], deaf = null; // 움직이는 디자인. seen: 누를 자리를 잰 때의 값
   const sel = { text: null, image: null }, full = () => ({ ...hist.now, ...meta, trashed: undefined }), narrow = () => matchMedia('(max-width:940px)').matches;
   const layers = () => L.layersOf(hist.now.pages[page]), layerOf = key => key.startsWith('layer.') ? layers().find(l => l.id === key.slice(6)) : null;
 
   // --- 위쪽 막대
   const state = h('span', { class: 'state', role: 'status' }), retry = h('button', { type: 'button', class: 'btn w', hidden: true, onclick: () => saver.flush() }, '다시 시도');
   const undo = h('button', { type: 'button', class: 'btn w ic', 'aria-label': '되돌리기', onclick: () => step('undo') }, icon(BACK), h('span', {}, '되돌리기')), redo = h('button', { type: 'button', class: 'btn w ic', 'aria-label': '다시 하기', onclick: () => step('redo') }, icon(FORTH), h('span', {}, '다시 하기'));
-  const save = h('button', { type: 'button', 'aria-label': '그림으로 저장', onclick: () => openExport(app, full()) }, h('span', { class: app.share && 'long' }, '그림으로 '), '저장');
-  const share = app.share && h('button', { type: 'button', 'aria-label': app.share.label, onclick: () => app.share.open(app, full()) }, app.share.short ?? app.share.label, app.share.short && h('span', { class: 'long' }, app.share.label.slice(app.share.short.length)));
+  const save = h('button', { type: 'button', 'aria-label': film ? '저장' : '그림으로 저장', onclick: () => openExport(app, full()) }, !film && (app.share ? h('span', { class: 'long' }, '그림으로 ') : '그림으로 '), '저장', cell('save'));
+  const share = app.share && h('button', { type: 'button', 'aria-label': app.share.label, onclick: () => app.share.open(app, full()) }, app.share.short ?? app.share.label, app.share.short && h('span', { class: 'long' }, app.share.label.slice(app.share.short.length)), cell('send'));
   /** 둘 가운데 먼저 권할 것을 큰 단추로 */
-  const rank = () => { const first = !!share && app.share.lead?.() !== false; save.className = first ? 'btn w' : 'btn'; if (share) share.className = first ? 'btn' : 'btn w'; };
+  const rank = () => { const first = !!share && app.share.lead?.() !== false; save.className = first ? 'btn w' : 'btn go'; if (share) share.className = first ? 'btn go' : 'btn w'; };
   rank();
+  const out = h('div', { class: 'out' }, save, share), wide = matchMedia('(min-width:940.02px)');
   /** 저장소가 없어서, 지금 나가면 사라지는 작업인지 */
   const losing = () => saver?.state === 'off' && !app.store?.online && !(app.sent?.pages === hist.now.pages && app.sent.color === hist.now.color);
 
@@ -55,6 +59,16 @@ export function editView(app, arg) {
   stage.append(over.el);
   const side = panel({ app, tpl, sel, label, commit, sync, redraw: draw, get doc() { return hist.now; }, get page() { return page; }, get hits() { return hits; }, get work() { return workOf(hist.now, app.works ?? []); },
     pages: { move: by => { page += by; commit(D.movePage(hist.now, page - by, page)); }, copy: () => { page++; commit(D.copyPage(hist.now, page - 1)); }, remove: () => { const at = page; page = Math.max(0, Math.min(page, hist.now.pages.length - 2)); commit(D.removePage(hist.now, at)); } } });
+  // --- 움직임: 트는 동안에는 그림 위에서 고치지 않는다
+  const watch = film && choices([{ id: 'move', label: '움직임' }, { id: 'still', label: '멈춘 그림' }], moving ? 'move' : 'still', id => run(id === 'move'));
+  if (film) { watch.classList.add('watch'); watch.setAttribute('role', 'group'); watch.setAttribute('aria-label', '보는 방법'); over.el.hidden = moving; stage.addEventListener('click', () => run(false)); }
+  function run(on) {
+    if (!film || on === moving) return;
+    moving = on; began = 0; over.el.hidden = on;
+    for (const b of watch.children) b.setAttribute('aria-pressed', String((b.dataset.id === 'move') === on));
+    if (on) { over.stop(); pick([]); }
+    draw();
+  }
   // --- 조각: 고르기, 옮기기, 넣기
   const change = (fn, tag) => commit(fn(hist.now), tag);
   function setLayer(id, value, tag) {
@@ -64,6 +78,7 @@ export function editView(app, arg) {
     commit(L.setLayer(hist.now, page, id, l.type === 'text' && FITS.some(k => k in value) ? refit(next) : next), tag);
   }
   function pick(ids) {
+    if (ids.length) run(false);
     if (ids.join() === picked.join()) return;
     picked = ids;
     if (ids.length) sel.text = null;
@@ -78,11 +93,14 @@ export function editView(app, arg) {
   const choice = layerPanel(with_({ set: setLayer, twin: () => move.twin(), get work() { return workOf(hist.now, app.works ?? []); } }));
   over.el.append(...move.parts);
   let pressed = null; // 판 안에서 끌기 시작해 바깥에서 놓으면 click이 cv로 온다. 그때는 고른 것을 풀지 않는다
-  const cv = h('div', { class: 'cv', onpointerdown: e => { pressed = e.target; }, onclick: e => { if (e.target === cv && pressed === cv) pick([]); }, ondragover: e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }, ondrop: e => { const f = [...e.dataTransfer?.files ?? []].find(f => f.type.startsWith('image/')); if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); if (f) put.addFile(f); } }, stage);
-  const el = h('div', { class: 'ed' }, put.bar, put.sheet, rail, cv, side.el);
+  const cv = h('div', { class: film ? 'cv film' : 'cv', onpointerdown: e => { pressed = e.target; }, onclick: e => { if (e.target === cv && pressed === cv) pick([]); }, ondragover: e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }, ondrop: e => { const f = [...e.dataTransfer?.files ?? []].find(f => f.type.startsWith('image/')); if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); if (f) put.addFile(f); } }, stage);
+  const col = h('div', { class: 'col' }, side.el), el = h('div', { class: 'ed' }, put.bar, put.sheet, rail, cv, col);
+  const said = h('div', { class: 'hold1' }, state, retry);
+  /** 저장과 올리기, 저장 상태의 자리. 머리띠에는 폭이 달라지는 글을 두지 않는다 */
+  const seat = () => { if (wide.matches) { col.append(out); out.prepend(said); if (film) cv.append(watch); } else { cv.prepend(said); undo.parentNode?.append(out); if (film) said.append(watch); } }; seat();
   /** 조각을 골랐으면 조각의 조정 칸, 아니면 양식의 조정 칸 */
   function panes(force) {
-    const now = picked.length ? choice : side, old = picked.length ? side.el : choice.el, swap = old.isConnected || old.parentNode === el;
+    const now = picked.length ? choice : side, old = picked.length ? side.el : choice.el, swap = old.isConnected || old.parentNode === col;
     if (swap) old.replaceWith(now.el);
     now.sync(force || swap);
     if (!swap || !narrow()) return;
@@ -102,6 +120,7 @@ export function editView(app, arg) {
     changed(true);
   }
   function changed(force = false) {
+    grip?.add(D.srcsOf(hist.now));
     saver.touch(full());
     sync(force);
     clearTimeout(thumbs);
@@ -130,10 +149,11 @@ export function editView(app, arg) {
 
   // --- 그리기
   function draw() { if (alive && !frame) frame = requestAnimationFrame(render); }
-  function render() {
+  function render(now) {
     frame = 0;
     if (!alive) return;
-    const doc = hist.now, works = app.works ?? [], need = [...new Set([...D.srcsOf(doc), ...doc.pages.flatMap(p => L.layersOf(p).map(l => l.font ?? ''))])].join();
+    if (moving) { draw(); if (app.root.querySelector('dialog[open]')) return; } // 창이 떠 있는 동안에는 쉰다
+    const doc = hist.now, works = app.works ?? NONE, need = [...new Set([...D.srcsOf(doc), ...doc.pages.flatMap(p => L.layersOf(p).map(l => l.font ?? ''))])].join();
     if (need !== loaded) {
       loaded = need;
       prepare(doc, works, app.store).then(r => { if (loaded === need) res = r; }, e => { if (!alive || loaded !== need) return; if (e.code === 'image_failed') { res = { images: e.images }; app.notice('그림을 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.'); } else app.trouble(e); }).then(draw);
@@ -142,8 +162,12 @@ export function editView(app, arg) {
     if (!res || !css) return;
     const scale = css * Math.min(2, window.devicePixelRatio || 1) / tpl.w, w = Math.round(tpl.w * scale), t = Math.round(tpl.h * scale);
     if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t; }
-    const before = hits.filter(x => x.overflow).map(x => x.key).join();
-    hits = paint(canvas.getContext('2d', { alpha: false }), { doc, pageIndex: page, works, res, scale: Math.max(w / tpl.w, t / tpl.h), hideKey: over.typing }).hits;
+    const put1 = more => paint(canvas.getContext('2d', { alpha: false }), { doc, pageIndex: page, works, res, scale: Math.max(w / tpl.w, t / tpl.h), ...more }).hits, before = hits.filter(x => x.overflow).map(x => x.key).join(), what = [doc, res, works, w];
+    const play = () => { began ||= now; put1({ t: film.still + (now - began) / 1000 }); };
+    if (moving && what.every((v, i) => v === seen[i])) { play(); return; } // 누를 자리와 넘치는 글은 고쳤을 때만 멈춘 그림으로 잰다
+    seen = what;
+    hits = put1({ hideKey: over.typing });
+    if (moving) play();
     over.sync(hits, css / tpl.w);
     move.sync(hits, css / tpl.w);
     if (hits.filter(x => x.overflow).map(x => x.key).join() !== before) panes();
@@ -192,10 +216,12 @@ export function editView(app, arg) {
     over.stop();
     meta.name = d.name;
     hist = createHistory(d);
+    grip?.add(D.srcsOf(d));
     sync(true);
     drawRail();
   }
   const keys = e => {
+    if (outside(app.root, e)) return;
     if (!e.defaultPrevented && move.key(e)) return;
     if (!(e.ctrlKey || e.metaKey) || e.altKey || app.root.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase(), what = k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' ? 'redo' : null;
@@ -208,16 +234,19 @@ export function editView(app, arg) {
   const size = new ResizeObserver(draw);
 
   return {
-    el: h('div', { class: 'edit' }, note, el), bar: [state, retry, undo, redo, save, share].filter(Boolean), full: true,
+    el: h('div', { class: 'edit' }, note, el), bar: [undo, redo, ...(wide.matches ? [] : [out])], full: true,
     /** 고치지 않은 작업도 그림이나 글로 내보냈으면 남긴다 */
     keep() { if (alive && saver?.state === 'idle') saver.touch(full()); },
     get doc() { return full(); }, get page() { return page; }, get hits() { return hits; }, get losing() { return alive && losing(); },
     /** 지금 창을 닫으면 잃는 것이 있는지 */
     get unsaved() { return alive && (losing() || ['dirty', 'saving', 'failed', 'full', 'conflict'].includes(saver?.state)); }, size: board, get picked() { return picked; },
     ready() {
+      grip = app.store?.hold?.(); // 되돌리기로 돌아올 그림까지, 이 화면에 나왔던 것은 다른 창이 치우지 못하게
+      grip?.add(D.srcsOf(arg.doc));
       saver = createSaver({ store: app.store ?? { online: false }, doc: arg.doc, baseRev: arg.baseRev ?? arg.doc.rev ?? null, delay: arg.delay, onState: showState, onRemote: d => { if (!alive) return; take(d); app.notice(d.trashed ? `${elsewhere()}에서 지운 작업입니다. 여기서 고치면 되살아납니다.` : `${elsewhere()}에서 고친 내용을 불러왔습니다.`); } });
       showState(saver.state);
       size.observe(canvas);
+      wide.addEventListener('change', seat); if (film) deaf = onCalm(() => run(false));
       addEventListener('keydown', keys);
       move.start();
       addEventListener('online', online);
@@ -236,12 +265,13 @@ export function editView(app, arg) {
       clearTimeout(thumbs);
       side.stop();
       size.disconnect();
+      wide.removeEventListener('change', seat); deaf?.();
       move.stop();
       removeEventListener('keydown', keys);
       removeEventListener('online', online);
       document.removeEventListener('visibilitychange', hide);
-      if (losing()) { saver.stop(); app.rescue({ doc: full(), baseRev: saver.base, pageIndex: page, dirty: true, lost: true }); return; }
-      const done = saver.flush().then(() => { const bad = ['failed', 'full', 'conflict'].includes(saver.state); saver.stop(); if (app.leaving === leaving) app.leaving = null; if (bad) app.rescue({ doc: full(), baseRev: saver.base, pageIndex: page, dirty: true }); return !bad; });
+      if (losing()) { grip?.free(); saver.stop(); app.rescue({ doc: full(), baseRev: saver.base, pageIndex: page, dirty: true, lost: true }); return; }
+      const done = saver.flush().then(() => { const bad = ['failed', 'full', 'conflict'].includes(saver.state); saver.stop(); if (app.leaving === leaving) app.leaving = null; if (bad) app.rescue({ doc: full(), baseRev: saver.base, pageIndex: page, dirty: true }).finally(() => setTimeout(() => grip?.free(), 2000)); else grip?.free(); return !bad; }); // 돌아가면 새 편집 화면이 쥔 다음에 놓는다
       const leaving = app.leaving = { id: meta.id, done };
     },
   };

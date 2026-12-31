@@ -1,6 +1,7 @@
 // 이용 안내: 작업이 남는 곳, 만든 것 쓰기, 글꼴의 사용 허락, 만든 곳
 import { h } from './dom.js';
 import { openDialog } from './dialog.js';
+import { openTheme } from './skins.js';
 import { FONTS, licenseFile } from '../render/fonts.js';
 
 const USE = ['여기서 만든 그림과 로고는 홍보와 판매를 포함해 자유롭게 쓸 수 있습니다. 출처를 적지 않아도 됩니다.',
@@ -25,9 +26,9 @@ export function aboutView(app, arg) {
   const made = part('만든 곳', ['CANVAS는 THRE3RIC STUDIO가 만들었습니다. "한국 날씨에서 살아남기"와 "SHADOWS"는 YAGUN STUDIO의 게임이고, 허락을 받아 담았습니다.'],
     !!links.length && h('div', { class: 'seg' }, links.map(([name, href]) => h('a', { class: 'btn w', href, target: '_blank', rel: 'noopener' }, name))));
   return {
-    label: '이용 안내', el: h('div', { class: 'page about' }, h('h1', {}, '이용 안내'), kept.map(([title, lines]) => part(title, lines)), part('만든 그림과 로고 쓰기', USE), fonts, made),
+    label: '이용 안내', el: h('div', { class: 'page about' }, h('h1', {}, '이용 안내'), kept.map(([title, lines]) => part(title, lines)), part('만든 그림과 로고 쓰기', USE), part('테마', ['화면의 색을 초록과 분홍 가운데 고를 수 있습니다. 고른 색은 이 브라우저에 남습니다.'], h('div', { class: 'seg' }, h('button', { type: 'button', class: 'btn w', onclick: () => openTheme(app) }, '테마 바꾸기'))), fonts, made),
     ready() { if (arg?.at === 'fonts') requestAnimationFrame(() => fonts.scrollIntoView({ block: 'start' })); },
   };
 }
 /** 홈 맨 아래의 길 */
-export const foot = app => h('footer', { class: 'foot' }, h('span', {}, 'THRE3RIC STUDIO'), h('button', { type: 'button', onclick: () => app.go('about') }, '이용 안내'), h('button', { type: 'button', onclick: () => app.go('about', { at: 'fonts' }) }, '글꼴과 저작권'));
+export const foot = app => h('footer', { class: 'foot' }, h('span', {}, 'THRE3RIC STUDIO'), h('button', { type: 'button', onclick: () => openTheme(app) }, '테마 바꾸기'), h('button', { type: 'button', onclick: () => app.go('about') }, '이용 안내'), h('button', { type: 'button', onclick: () => app.go('about', { at: 'fonts' }) }, '글꼴과 저작권'));

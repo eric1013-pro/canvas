@@ -109,7 +109,7 @@ export function panel(ed) {
   // --- 색과 배치
   function colors() {
     const own = h('input', { type: 'color', 'aria-label': '다른 색 고르기', oninput: () => ed.commit(D.setColor(ed.doc, own.value.toUpperCase()), tag('color')), onchange: next });
-    const set = [...new Set(swatches(tpl, ed.work))].map(c => h('button', { type: 'button', 'aria-label': '색 ' + c, vars: { background: c }, onclick: () => { next(); ed.commit(D.setColor(ed.doc, c), tag('color')); } }));
+    const set = [...new Set(swatches(tpl, ed.work))].map(c => h('button', { type: 'button', 'aria-label': '색 ' + c, vars: { '--k': c }, onclick: () => { next(); ed.commit(D.setColor(ed.doc, c), tag('color')); } }));
     refill.push(() => { own.value = (ed.doc.color ?? '#000000').toLowerCase(); for (const b of set) b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === '색 ' + ed.doc.color)); });
     return h('section', {}, h('h3', {}, tpl.colorMode === 'pen' ? '펜 색' : '색'), h('div', { class: 'sw' }, set, own));
   }
@@ -129,7 +129,7 @@ export function panel(ed) {
     refill.length = 0;
     layouts = null;
     if (!pictures.some(s => s.key === ed.sel.image)) ed.sel.image = pictures.length === 1 ? pictures[0].key : null;
-    const group = GROUPS.find(g => g[0] === tpl.group)?.[1], about = group ? `${ed.work.name}, ${group}${many ? ', ' + KINDS[p.kind] : ''}` : `${tpl.w}×${tpl.h}. 글자, 그림, 도형을 넣고 마음대로 옮겨 보세요.`;
+    const group = GROUPS.find(g => g[0] === tpl.group)?.[1], about = tpl.moves ? `${tpl.w}×${tpl.h}. ${tpl.moves.secs}초 동안 움직입니다. 그림을 누르면 멈추고, 멈춘 그림에서 글과 사진을 바로 고칩니다.` : group ? `${ed.work.name}, ${group}${many ? ', ' + KINDS[p.kind] : ''}` : `${tpl.w}×${tpl.h}. 글자, 그림, 도형을 넣고 마음대로 옮겨 보세요.`;
     el.replaceChildren(...[h('div', {}, h('h2', {}, tpl.name), h('p', { class: 'hint' }, about)),
       of('text').length > 0 && texts(of('text')), ...of('opt').map(option), ...of('list').map(list), pictures.length > 0 && images(pictures), tpl.colorMode !== 'none' && colors(), kinds > 1 && layout(kinds), many && pageTools()].filter(Boolean));
   }

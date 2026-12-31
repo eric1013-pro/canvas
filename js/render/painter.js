@@ -64,7 +64,7 @@ export class Painter {
     return this.#write(String(o.value ?? t.v), t.s ?? 1, o, key); // value: 날짜처럼 계산해서 보여 주는 글
   }
   #write(string, scale, o, key) {
-    const { x, y, w, h, font = 'pre', weight = 400, color = INK, align = 'left', valign = 'top', lh = 1.15, track = 0, rot = 0, skewX = 0, skewY = 0, stroke, strokeW, stroke2, fill2, shadow, sx: shx = .06, sy: shy = .06, glow, vertical, bleed, over, upper } = o;
+    const { x, y, w, h, font = 'pre', weight = 400, color = INK, align = 'left', valign = 'top', lh = 1.15, track = 0, rot = 0, skewX = 0, skewY = 0, stroke, strokeW, stroke2, fill2, shadow, deep, under, sx: shx = .06, sy: shy = .06, glow, vertical, bleed, over, upper } = o;
     const c = this.ctx, f = face(font, weight);
     if (upper) string = string.toUpperCase();
     let m;
@@ -92,6 +92,7 @@ export class Painter {
       const each = (fn, dx = 0, dy = 0) => { for (const [spots, base] of rows) for (const [s, sx] of spots) c[fn](s, sx + dx, base + dy); }, wide = stroke2 ? (strokeW ?? m.size * .16) * 2 : stroke ? strokeW : 0;
       if (glow) { const t = c.getTransform(), k = Math.hypot(t.a, t.b); c.save(); c.shadowColor = glow; c.fillStyle = glow; for (const r of [.5, .18]) { c.shadowBlur = m.size * r * k; each('fillText'); } c.restore(); }
       if (shadow) { const dx = shx * m.size, dy = shy * m.size; c.fillStyle = shadow; if (wide) { c.strokeStyle = shadow; c.lineWidth = wide; each('strokeText', dx, dy); } each('fillText', dx, dy); }
+      if (deep) { c.fillStyle = under; for (let d = deep, step = Math.max(1.5, m.size / 90); d > 0; d -= step) each('fillText', 0, d); } // 아래로 두께
       if (stroke2) { c.strokeStyle = stroke2; c.lineWidth = wide; each('strokeText'); }
       if (stroke) { c.strokeStyle = stroke; c.lineWidth = strokeW; each('strokeText'); }
       if (!fill2) { c.fillStyle = color; each('fillText'); } else for (const row of rows) { const g = c.createLinearGradient(0, row[1] - f.a * m.size * .92, 0, row[1] + f.d * m.size * .3); g.addColorStop(0, color); g.addColorStop(1, fill2); c.fillStyle = g; for (const [s, sx] of row[0]) c.fillText(s, sx, row[1]); }

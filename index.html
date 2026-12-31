@@ -14,10 +14,11 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#0DA172">
 <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="brand/icon-180.png">
+<script>try { var t = localStorage.getItem('canvas.theme'); if (t) document.documentElement.setAttribute('data-theme', t); if (t === 'pink') document.querySelector('meta[name=theme-color]').content = '#F0397A'; } catch (e) {}</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -26,7 +27,7 @@
 // 파일을 다 받지 못했거나 브라우저가 너무 오래됐을 때 빈 화면으로 두지 않는다. 앱이 뜨면 이 글은 사라진다. 오래된 브라우저도 읽을 수 있게 적는다
 function failed() {
   var box = document.querySelector('.boot'); if (!box || box.nextSibling) return;
-  box.textContent = 'CANVAS를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요. 계속 이러면 브라우저를 새 버전으로 바꾸거나 크롬, 사파리에서 열어 주세요.';
+  box.textContent = 'CANVAS를 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요. 계속 이러면 10분쯤 뒤에 다시 열거나, 브라우저를 새 버전으로 바꾸거나 크롬, 사파리에서 열어 주세요.';
   var b = document.createElement('button'); b.className = 'btn'; b.style.marginLeft = '16px'; b.textContent = '다시 열기'; b.onclick = function () { location.reload(); }; box.parentNode.appendChild(b);
 }
 window.addEventListener('error', failed, true);
